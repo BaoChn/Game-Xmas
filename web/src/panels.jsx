@@ -1,0 +1,398 @@
+import { art, previews } from './art'
+import React, { useState, useRef } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Upload,
+  Music,
+  Snowflake,
+  X,
+  RotateCcw,
+  Star,
+  Sparkles,
+  Fish,
+  Backpack,
+  Gift,
+  Trophy,
+} from 'lucide-react'
+import { supplies } from './play'
+import { items, spriteBoxes, scenes, goals, defaults } from './data'
+
+export function Icon({ i }) {
+  const [x, y, w, h] = spriteBoxes[i]
+  return (
+    <i
+      className={'item item-' + i}
+      style={{
+        backgroundSize: 125400 / w + '% ' + 125400 / h + '%',
+        backgroundPosition: (x / (1254 - w)) * 100 + '% ' + (y / (1254 - h)) * 100 + '%',
+      }}
+    />
+  )
+}
+export function Slider({ label, value, min = 0, max = 100, onChange }) {
+  return (
+    <input
+      aria-label={label}
+      type="range"
+      min={min}
+      max={max}
+      value={value}
+      style={{ '--pct': ((value - min) / (max - min)) * 100 + '%' }}
+      onChange={(e) => onChange(+e.target.value)}
+    />
+  )
+}
+
+function Settings({ config, update }) {
+  const [tab, setTab] = useState('picture')
+  function row(label, id, min = 0, max = 100) {
+    const level = ['music', 'effects', 'ambient'].includes(id) ? 100 : 1
+    const value = Math.round(config[id] * level)
+    return (
+      <label className="row">
+        <span>{label}</span>
+        <Slider
+          label={label}
+          min={min}
+          max={max}
+          value={value}
+          onChange={(v) => update({ [id]: v / level })}
+        />
+        <output>{value}%</output>
+      </label>
+    )
+  }
+  function toggle(label, id) {
+    return (
+      <label className="row">
+        <span>{label}</span>
+        <button
+          role="switch"
+          aria-checked={config[id]}
+          aria-label={label}
+          className="switch"
+          onClick={() => update({ [id]: !config[id] })}
+        >
+          <i />
+        </button>
+      </label>
+    )
+  }
+  return (
+    <>
+      <h2>游戏设置</h2>
+      <nav className="tabs">
+        <button aria-pressed={tab === 'picture'} onClick={() => setTab('picture')}>
+          <Snowflake />
+          画面
+        </button>
+        <button aria-pressed={tab === 'sound'} onClick={() => setTab('sound')}>
+          <Music />
+          声音
+        </button>
+      </nav>
+      <div className="rows">
+        {tab === 'picture' ? (
+          <>
+            <div className="row">
+              画面质量
+              <div className="segment">
+                {['流畅', '均衡', '精细'].map((q, i) => (
+                  <button key={q} aria-pressed={config.quality === i} onClick={() => update({ quality: i })}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {row('画面亮度', 'brightness', 60, 140)}
+            {row('飘雪密度', 'snow')}
+            {toggle('互动提示', 'hints')}
+          </>
+        ) : (
+          <>
+            {row('背景音乐', 'music')}
+            {row('互动音效', 'effects')}
+            {row('环境声音', 'ambient')}
+            {toggle('全部静音', 'muted')}
+          </>
+        )}
+      </div>
+      <button className="subtle" onClick={() => update(defaults)}>
+        <RotateCcw size={15} />
+        恢复默认设置
+      </button>
+    </>
+  )
+}
+
+const chapters = [
+  {
+    title: '雪夜奇遇',
+    img: 'snow',
+    caption: '初雪降临，循着灯火来敲门吧。',
+    tips: [
+      ['在夜空作画', '点一下星空，烟花会在指尖绽开。别忘了和雪人打个招呼。'],
+      [
+        '当一回圣诞老人',
+        '点雪橇或按 F 起飞。左右滑动或按 A、D 换道，上滑或按空格越过冰晶。穿过三个金环送礼，按 P 暂停。',
+      ],
+      ['走进小屋', '按 B 查看背包。礼盒和圣诞袜可以换鱼饼。点红门，去看看沙发上的小猫。'],
+    ],
+  },
+  {
+    title: '壁炉旁的惊喜',
+    img: 'room',
+    caption: '松枝上，还缺一枚你喜欢的挂饰。',
+    tips: [
+      ['装扮圣诞树', '点圣诞树，挑一件挂饰，再点树枝挂上。点已有挂饰就能取下。'],
+      ['收下礼物', '点炉火或等待礼盒掉落，点礼盒收入背包。点茶几上的水晶球走近看看。'],
+      ['陪伴小猫', '点猫咪或按 C 靠近，摸摸它。向左下拉鱼饼，瞄准嘴边松手。也能用方向键调整，再按空格投喂。'],
+    ],
+  },
+  {
+    title: '水晶里的冬天',
+    img: 'globe',
+    caption: '拨动金钥匙，听见小小的雪。',
+    tips: [
+      ['拧紧发条', '点或拖动金钥匙，树枝会散成旋转的光粒。多拧几次，光粒会向外绽放。'],
+      ['转一转，看一看', '左右拖动水晶球看另一面。轻触桌上的蜡烛，能点燃或吹灭火苗。'],
+      ['珍藏这一夜', '点相框，选一张喜欢的照片。上传的图片只保存在你的浏览器中。'],
+    ],
+  },
+  {
+    title: '漫游手记',
+    img: 'snow',
+    caption: '收集八件纪念品，点亮你的圣诞夜。',
+    tips: [
+      ['走近细节', '用滚轮、双指或下方滑杆缩放，拖动画面环顾。按 + 和 − 也可以缩放。'],
+      ['操控小光星', 'WASD 或方向键移动光星，按 E 互动。数字键 1、2、3 切换场景，F 召唤雪橇。'],
+      ['随时查看', '按 B 打开背包查看收藏。H 翻开手记，M 静音，Esc 返回或退出当前玩法。'],
+    ],
+  },
+]
+function Guide({ page, turn }) {
+  const ch = chapters[page]
+  return (
+    <div className="spread">
+      <div className="page left-page">
+        <div key={'art' + page} className="plate">
+          <Snowflake className="crest" />
+          <h2>{ch.title}</h2>
+          <div className="print">
+            <img src={previews[ch.img]} alt={scenes[ch.img]} />
+          </div>
+          <em>{ch.caption}</em>
+        </div>
+      </div>
+      <div className="page right-page">
+        <article key={page}>
+          <div className="chapter">圣 诞 手 记　·　0{page + 1}</div>
+          <h2>{ch.title}</h2>
+          {ch.tips.map(([title, text], i) => (
+            <section key={i}>
+              <h3>
+                <Star fill="currentColor" size={14} />
+                {title}
+              </h3>
+              <p>{text}</p>
+            </section>
+          ))}
+        </article>
+        <div className="turn">
+          <button aria-label="上一页" disabled={!page} onClick={() => turn(-1)}>
+            <ChevronLeft />
+          </button>
+          <span>
+            {page + 1}　/　{chapters.length}
+          </span>
+          <button aria-label="下一页" disabled={page === chapters.length - 1} onClick={() => turn(1)}>
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Bag({ bag, collected, close, useItem, flying }) {
+  const [tab, switchTab] = useState('bag')
+  return (
+    <>
+      <h2>圣诞背包</h2>
+      <nav className="tabs">
+        <button aria-pressed={tab === 'bag'} onClick={() => switchTab('bag')}>
+          <Backpack />
+          物品
+        </button>
+        <button aria-pressed={tab === 'collection'} onClick={() => switchTab('collection')}>
+          <Gift />
+          收藏 {collected.length}/8
+        </button>
+      </nav>
+      {tab === 'collection' ? (
+        <Collection collected={collected} close={close} />
+      ) : (
+        <>
+          <div className="stock-list">
+            {Object.entries(supplies).map(([id, name]) => (
+              <div key={id} className="stock-row">
+                {id === 'fish' ? <Fish /> : <Icon i={id === 'gift' ? 0 : 6} />}
+                <div>
+                  <strong>
+                    {name} × {bag[id]}
+                  </strong>
+                  <small>
+                    {
+                      {
+                        gift: '每盒有 2 块小鱼饼',
+                        stocking: '3 只换 5 块小鱼饼',
+                        fish: flying ? '结束飞行后可喂猫' : '喂小猫，摸摸它也能获得',
+                      }[id]
+                    }
+                  </small>
+                </div>
+                <button
+                  className="primary"
+                  disabled={id === 'stocking' ? bag[id] < 3 : id === 'gift' ? !bag[id] : flying}
+                  onClick={() => useItem(id)}
+                >
+                  {{ gift: '拆开', stocking: '兑换', fish: '去喂猫' }[id]}
+                </button>
+              </div>
+            ))}
+          </div>
+          <small className="best">
+            <Trophy size={17} />
+            飞行最高分 {bag.best}　·　已投喂 {bag.fed} 次
+          </small>
+          <p className="privacy">驾驶雪橇收集物品，也能在壁炉旁拾取礼盒。</p>
+        </>
+      )}
+    </>
+  )
+}
+
+function Collection({ collected, close }) {
+  const [selected, select] = useState(() => goals.findIndex((_, i) => i > 0 && !collected.includes(i)))
+  const full = collected.length === 8
+  return (
+    <>
+      <p className="intro">{full ? '这场圣诞奇遇，因为你而完整。' : '探索三个场景，集齐八件圣诞纪念品。'}</p>
+      <div className="treasures">
+        {items.slice(1).map((name, j) => (
+          <button
+            key={name}
+            className={collected.includes(j + 1) ? 'found' : ''}
+            aria-pressed={selected === j + 1}
+            onClick={() => select(j + 1)}
+          >
+            <Icon i={j + 1} />
+            <small>{name}</small>
+            {collected.includes(j + 1) && <Check size={15} />}
+          </button>
+        ))}
+      </div>
+      <div className="clue">
+        <Sparkles size={18} />
+        {selected > 0 ? goals[selected] : '圣诞快乐，愿每个心愿都能实现！'}
+      </div>
+      <button className="primary" onClick={close}>
+        {full ? '继续漫游' : '继续探索'}　{collected.length} / 8
+      </button>
+    </>
+  )
+}
+
+const presets = [
+  ['夕阳雪松', ''],
+  ['雪夜小屋', 'snow'],
+  ['暖炉客厅', 'room'],
+]
+function Photos({ photo, choose }) {
+  const [error, showError] = useState('')
+  const file = useRef()
+  async function upload(e) {
+    const f = e.target.files?.[0]
+    if (!f) return
+    e.target.value = ''
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) return showError('请选择 JPG、PNG、WebP 或 GIF 图片')
+    if (f.size > 20 * 1024 * 1024) return showError('请选择不超过 20 MB 的照片')
+    try {
+      const bitmap = await createImageBitmap(f)
+      const canvas = document.createElement('canvas')
+      canvas.width = 600
+      canvas.height = 780
+      const s = Math.max(600 / bitmap.width, 780 / bitmap.height),
+        w = bitmap.width * s,
+        h = bitmap.height * s
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#381c0d'
+      ctx.fillRect(0, 0, 600, 780)
+      ctx.drawImage(bitmap, (600 - w) / 2, (780 - h) / 2, w, h)
+      bitmap.close()
+      if (file.current) choose(canvas.toDataURL('image/jpeg', 0.9))
+    } catch {
+      showError('未能读取这张照片，请换一张试试')
+    }
+  }
+  return (
+    <>
+      <h2>相框里的回忆</h2>
+      <p className="intro">挑选一幅风景，或放入自己的照片。</p>
+      <div className="photos">
+        {presets.map(([name, url]) => (
+          <button key={name} aria-pressed={photo === url} onClick={() => choose(url)}>
+            {url ? <img src={art[url]} alt="" /> : <i />}
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+      <input
+        hidden
+        type="file"
+        ref={file}
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        onChange={upload}
+      />
+      <button className="primary" onClick={() => file.current.click()}>
+        <Upload size={18} />
+        上传本地图片
+      </button>
+      <small className="privacy">{error || '仅保存在本机浏览器中，照片会居中裁切。'}</small>
+    </>
+  )
+}
+
+export function Popup({ type, close, ...props }) {
+  const ref = useRef()
+  React.useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={{ settings: '游戏设置', guide: '圣诞手记', bag: '圣诞背包', photo: '相框里的回忆' }[type]}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <div className={'panel ' + type}>
+        {type === 'settings' && <Settings {...props} />}
+        {type === 'guide' && <Guide {...props} />}
+        {type === 'bag' && <Bag close={close} {...props} />}
+        {type === 'photo' && <Photos {...props} />}
+        <button className="close" aria-label="关闭" onClick={close}>
+          <X size={20} />
+        </button>
+      </div>
+    </dialog>
+  )
+}

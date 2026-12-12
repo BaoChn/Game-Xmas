@@ -1,0 +1,26 @@
+{
+  "name": "christmas-eve",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "offline": "vite build --mode offline",
+    "test": "node --test test/play.test.mjs && node test/smoke.mjs",
+    "render": "node test/render.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.555.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "~0.180.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "playwright-core": "^1.56.1",
+    "vite": "^7.2.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

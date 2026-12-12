@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const photo = fileURLToPath(new URL('../src/art/snow.webp', import.meta.url))
+const fallback = process.env.DISABLE_WEBGL === '1'
+const errors = []
+
+async function exercise(page, url) {
+  page.setDefaultTimeout(60000)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const count = (n) =>
+    page.waitForFunction((n) => JSON.parse(localStorage.getItem('xmas.collection') || '[]').length === n, n)
+  const saved = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem('xmas.' + k)), key)
+  const press = (key) => page.keyboard.press(key)
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+  })
+
+  await page.goto(url)
+  await page.locator('main.ready').waitFor()
+  await count(0)
+  assert.equal(await page.locator('canvas.volume').evaluate((c) => !!c.getContext('webgl2')), !fallback)
+
+  await button('互动引导').click()
+  await button('下一页').click()
+  await page.getByText('装扮圣诞树', { exact: true }).waitFor()
+  await press('ArrowLeft')
+  await page.getByText('在夜空作画', { exact: true }).waitFor()
+  await press('Escape')
+  await button('设置').click()
+  await button('流畅').click()
+  await button('声音').click()
+  await page.getByRole('switch', { name: '全部静音' }).click()
+  await button('关闭').click()
+  await button('放大').click()
+  assert.equal(await page.getByLabel('缩放').inputValue(), '10')
+  await button('缩小').click()
+
+  // The camera applies zoom on the next game frame. Wait until the moon is
+  // back in view before sampling its coordinates, clear of the moving sleigh.
+  await page.waitForFunction(() => {
+    const world = document.querySelector('.world.snow')
+    return Math.abs(world.getBoundingClientRect().width - window.innerWidth) < 1
+  })
+  const scene = await page.locator('.world.snow').boundingBox()
+  await page.mouse.click(scene.x + scene.width * 0.23, scene.y + scene.height * 0.155)
+  await count(1)
+  await button('问候雪人').click()
+  await count(2)
+  if (!fallback) {
+    // Foreground parallax at the widest view is only possible in the 3D scene.
+    const man = button('问候雪人')
+    const before = (await man.boundingBox()).x
+    await page.mouse.move(650, 570)
+    await page.mouse.down()
+    await page.mouse.move(820, 570)
+    await page.mouse.up()
+    await page.waitForFunction(
+      (x) => Math.abs(document.querySelector('.man').getBoundingClientRect().x - x) > 12,
+      before,
+    )
+  }
+  await press('f')
+  await button('开始飞行').click()
+  await button('飞跃').click()
+  await press('p')
+  await page.getByText('飞行暂停').waitFor()
+  await button('继续飞行').click()
+  await page.getByLabel('送达 1/3').waitFor()
+  const second = await page.locator('.flight-loot').getAttribute('aria-label')
+  assert.match(second, /在[左右]道/)
+  const left = second.includes('左')
+  await press(left ? 'a' : 'd')
+  await page.getByLabel('送达 2/3').waitFor()
+  await button(left ? '向右换道' : '向左换道').click()
+  await page.getByText('礼物已送达', { exact: true }).waitFor()
+  await button('返回庭院').click()
+  await count(3)
+  const loot = await saved('bag')
+  assert(loot.gift >= 9 && loot.stocking >= 3 && loot.fish > 3 && loot.best >= 300)
+  await press('b')
+  await button('拆开').click()
+  await button('兑换').click()
+  assert.deepEqual(await saved('bag'), {
+    ...loot,
+    gift: loot.gift - 1,
+    stocking: loot.stocking - 3,
+    fish: loot.fish + 7,
+  })
+  await button('收藏 3/8').click()
+  await button('关闭').click()
+  console.log('Flight, three rings, backpack and exchanges OK')
+
+  await button('进入小屋').click()
+  await page.locator('.world.room').waitFor()
+  // A gift may already have arrived on the fireplace timer.
+  if (await button('壁炉礼物').isVisible()) await button('壁炉礼物').click()
+  await button('拾取礼物').click()
+  await count(4)
+  await button('装扮圣诞树').click()
+  await button('姜饼人').click()
+  await press('e')
+  await button('完成').click()
+  await count(5)
+  assert.equal((await saved('tree'))[0].i, 3)
+
+  await button('陪猫咪玩').click()
+  await button('摸摸它').click()
+  await page.getByLabel('亲密度1/5').waitFor()
+  const treats = (await saved('bag')).fish
+  await page.mouse.move(279, 510)
+  await page.mouse.down()
+  await page.mouse.move(149, 629, { steps: 3 })
+  await page.mouse.up()
+  await page.getByText('已喂 1').waitFor()
+  assert.equal((await saved('bag')).fish, treats - 1)
+  await press('Escape')
+  console.log('Hearth, dressing, cat interaction and throw OK')
+  await button('查看水晶球').click()
+  const key = await button('拧动发条').boundingBox()
+  await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(key.x + key.width / 2, key.y + 100, { steps: 3 })
+  await page.mouse.up()
+  await count(6)
+  await button('点燃蜡烛').click()
+  await count(7)
+  await button('更换照片').click()
+  await page.locator('input[type=file]').setInputFiles(photo)
+  await count(8)
+  await page.locator('.portrait').evaluate((img) => img.decode())
+  // Only the compatibility renderer should place a flat photo over the scene.
+  assert.equal(await page.locator('.portrait').isVisible(), fallback)
+  assert.match(await saved('photo'), /^data:image\/jpeg;base64,/)
+
+  await page.reload()
+  await page.locator('main.ready').waitFor()
+  await count(8)
+  await button('取消静音').waitFor()
+  assert.equal((await saved('bag')).fed, 1)
+  await button('打开背包').click()
+  await button('收藏 8/8').waitFor()
+  await press('Escape')
+  assert.equal((await saved('settings')).quality, 0)
+  await press('3')
+  await button('吹灭蜡烛').waitFor()
+  await page.locator('.portrait').evaluate((img) => img.decode())
+  // Only the compatibility renderer should place a flat photo over the scene.
+  assert.equal(await page.locator('.portrait').isVisible(), fallback)
+
+  // Narrow-screen focus may move the in-game camera, never the DOM scroll origin.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button('吹灭蜡烛').focus()
+  assert.equal(await page.locator('.stage').evaluate((el) => el.scrollLeft), 0)
+  await button('吹灭蜡烛').tap()
+  await button('点燃蜡烛').waitFor()
+  assert.deepEqual(errors, [])
+}
+
+let server, browser
+try {
+  if (!process.env.GAME_URL) {
+    server = await preview({ root, preview: { host: '127.0.0.1', port: 0 } })
+  }
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    headless: true,
+    args: fallback ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true })
+  await exercise(page, process.env.GAME_URL || server.resolvedUrls.local[0])
+  console.log(
+    'Smoke passed:',
+    fallback ? 'Canvas 2D' : 'WebGL2',
+    '· all 8 gifts, settings, guide, reload, touch',
+  )
+} finally {
+  await Promise.all([browser?.close(), server?.close()])
+}

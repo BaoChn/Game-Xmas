@@ -1,0 +1,581 @@
+import { FlightRun, CatVisit, initialBag } from './play'
+import { Objects } from './objects'
+import { Effects } from './effects'
+import { clamp, W, H, hotspots, onTree, read, save } from './data'
+
+const rand = (a, b) => a + Math.random() * (b - a)
+const distance = (x, y, p) => Math.hypot(p.x - x, p.y - y)
+const box = (x, y, cx, cy, w, h) => Math.abs(x - cx) < w / 2 && Math.abs(y - cy) < h / 2
+// Bias narrower landscape crops toward the snowman or the Christmas tree.
+function home(scene, root) {
+  const span = (root.clientWidth / root.clientHeight) * H
+  if (scene === 'snow') return [span > 1100 ? Math.min(836, span / 2 + 54) : 910, 444]
+  if (scene === 'room') return [span > 1100 ? Math.min(836, span / 2 + 85) : 840, 448]
+  return [836, 446]
+}
+
+export class Adventure {
+  constructor(root, config, audio, ui) {
+    this.root = root
+    this.world = root.querySelector('.world')
+    this.objects = new Objects(this.world)
+    this.fx = new Effects(root.querySelector('.fx'))
+    this.t = 0
+    this.last = performance.now()
+    this.keys = new Set()
+    this.pointers = new Map()
+    this.audio = audio
+    this.ui = ui
+    this.bag = { ...initialBag, ...read('bag', {}) }
+    this.treeRevision = 0
+    this.decorations = read('tree', [])
+    this.lit = read('candle', false)
+    this.energy = 0
+    this.angle = 0
+    this.scene = 'snow'
+    this.configure(config)
+    this.go('snow')
+    this.frame = requestAnimationFrame(this.animate)
+  }
+  configure(config) {
+    if (this.config?.quality !== config.quality) {
+      this.objects.show(this.scene, config.quality)
+      this.dirty = true
+      this.fx.setQuality(config.quality)
+    }
+    this.config = config
+    this.audio.set({ ...config, scene: this.scene })
+    this.world.style.filter = config.brightness === 100 ? '' : 'brightness(' + config.brightness + '%)'
+  }
+  go(scene) {
+    this.scene = scene
+    this.dirty = true
+    this.audio.set({ scene })
+    this.objects.show(scene, this.config.quality)
+    this.world.style.backgroundImage = this.objects.renderer ? 'none' : 'var(--art-' + scene + ')'
+    this.hover = null
+    this.look = 0
+    this.greeting = 0
+    this.fx.particles = []
+    this.magic = 0
+    this.mini = null
+    this.fireworkTimer = rand(2.5, 6)
+    this.edit = false
+    this.previous = null
+    this.sleigh = {
+      x: this.root.clientWidth / this.root.clientHeight < 0.95 ? 875 : 652,
+      y: 108,
+      size: 306,
+      active: true,
+      speed: 38,
+    }
+    this.gift = null
+    this.giftTimer = rand(6, 11)
+    this.setZoom(0)
+    this.center = home(scene, this.root)
+    this.resetInputs()
+    this.layout()
+    this.sync()
+  }
+  sync() {
+    this.ui({
+      scene: this.scene,
+      edit: this.edit,
+      mini: this.mini?.id,
+      bag: this.bag,
+      lit: this.lit,
+      hasGift: !!this.gift,
+      count: this.decorations.length,
+    })
+  }
+  resetInputs() {
+    this.hover = null
+    this.pinch = null
+    this.keys.clear()
+    this.pointers.clear()
+    this.cursor = null
+    this.drag = null
+    this.mini?.cancel()
+  }
+  setZoom(value, point) {
+    if (this.mini || this.edit) return
+    const z = clamp(value, 0, 100)
+    if (point) {
+      const f = 1 - (1 + 0.018 * this.zoom) / (1 + 0.018 * z)
+      this.center = this.center.map((c, i) => c + (point[i] - c) * f)
+    }
+    if (z === 0 && this.zoom > 0) this.center = home(this.scene, this.root)
+    this.zoom = z
+    this.ui({ zoom: z })
+  }
+  layout() {
+    const w = this.root.clientWidth,
+      h = this.root.clientHeight
+    // Keep the visible picture undistorted; narrow screens pan across the scene.
+    const base = Math.max(w / W, h / H)
+    // On portrait displays, fit the crystal and its key together on the table.
+    // Use the unzoomed width so zooming in still magnifies the whole assembly.
+    const size = clamp(w / base / 782, 0.4, 1)
+    if (this.orb?.size !== size) {
+      this.orb = { size, cy: 441 + 220 * (1 - size) }
+      this.key = { x: 836 + 311 * size, y: this.orb.cy + 242 * size }
+      this.world.style.setProperty('--key-x', this.key.x + 'px')
+      this.world.style.setProperty('--key-y', this.key.y + 'px')
+    }
+    this.scale = this.edit
+      ? Math.max(base, Math.min((h - 110) / 655, (w - 38) / 585))
+      : base * (1 + this.zoom * 0.018)
+    const vw = w / this.scale,
+      vh = h / this.scale
+    if (this.edit) {
+      this.center = [305 + (w > 820 ? 110 : 0), 322 + (w > 820 ? 0 : 35)]
+    }
+    const centerX = clamp(this.center[0], vw / 2, W - vw / 2)
+    const centerY = clamp(this.center[1], vh / 2, H - vh / 2)
+    this.center = [centerX, centerY]
+    this.left = centerX - vw / 2
+    this.top = centerY - vh / 2
+    const transform =
+      'translate3d(' +
+      -this.left * this.scale +
+      'px,' +
+      -this.top * this.scale +
+      'px,0) scale(' +
+      this.scale +
+      ')'
+    if (this.transform !== transform) {
+      this.transform = transform
+      this.world.style.transform = transform
+      this.world.style.setProperty('--inv', 1 / this.scale)
+    }
+    this.visibleWidth = vw
+    this.visibleHeight = vh
+  }
+  point(e) {
+    return [e.clientX / this.scale + this.left, e.clientY / this.scale + this.top]
+  }
+  hit(x, y) {
+    if (this.edit) return onTree(x, y) || this.ornament(x, y) >= 0 ? 'place' : null
+    if (this.scene === 'snow') {
+      const s = this.sleigh
+      if (s.active && box(x, y, s.x, s.y, s.size * 1.1, s.size * 0.45)) return 'sleigh'
+      // Match the two gables and the long roof in the reference view.
+      const roof = Math.min(190, 85 + Math.abs(x - 1000), 168 + Math.abs(x - 661))
+      const sky = y < (x < 563 ? 363 : x > 1325 && x < 1453 ? 99 : roof)
+      if (this.objects.renderer) return this.objects.hit(x, y) || (sky ? 'sky' : 'snow')
+      if (box(x, y, 987, 548, 190, 220) || box(x, y, 950, 692, 396, 105)) return 'door'
+      if (box(x, y, 188, 670, 245, 398)) return 'man'
+      if (y > 214 && y < 748 && Math.abs(x - 416) < (y - 200) * 0.31 + 44) return 'pine'
+      return sky ? 'sky' : 'snow'
+    }
+    if (this.objects.renderer) {
+      const wind = this.objects.anchors.wind
+      if (wind && box(x, y, ...wind, 98, 120)) return 'wind'
+      const gift = this.objects.anchors.gift
+      if (gift && this.gift && box(x, y, ...gift, 102, 102)) return 'gift'
+      return this.objects.hit(x, y) || 'sparkle'
+    }
+    if (this.scene === 'room') {
+      if (!this.edit && this.gift && distance(x, y, this.gift) < 86) return 'gift'
+      if (box(x, y, 1387, 423, 189, 181)) return 'cat'
+      if (box(x, y, 870, 665, 108, 138)) return 'frame'
+      if (box(x, y, 1118, 654, 207, 231) || box(x, y, 1354, 695, 125, 155)) return 'glass'
+      if (box(x, y, 803, 452, 421, 277)) return 'fire'
+      if (y < 649 && x < 550) return 'tree'
+      if (box(x, y, 1490, 280, 302, 380)) return 'window'
+      return 'sparkle'
+    }
+    if (box(x, y, 253, 447, 374, 435)) return 'photo'
+    if (box(x, y, 1355, 467, 205, 412)) return 'flame'
+    if (box(x, y, this.key.x, this.key.y, 132, 146)) return 'wind'
+    if (
+      Math.hypot(x - 836, y - this.orb.cy + 44 * this.orb.size) < 324 * this.orb.size ||
+      box(x, y, 833, this.orb.cy + 248 * this.orb.size, 480 * this.orb.size, 200 * this.orb.size)
+    )
+      return 'spin'
+    return 'sparkle'
+  }
+  action(name, x, y) {
+    if (this.paused) return
+    if (x == null) {
+      const p = this.points().find((v) => v[0] === name)
+      ;[, x, y] = p ?? [null, ...this.center]
+    }
+    const play = (n) => this.audio.play(n)
+    const fx = this.fx
+    switch (name) {
+      case 'door':
+      case 'window':
+      case 'glass':
+      case 'frame':
+        this.ui({
+          travel: name === 'door' ? 'room' : name === 'window' ? 'snow' : 'globe',
+          photo: name === 'frame',
+        })
+        break
+      case 'man':
+        this.greeting = 3
+        if (!this.objects.renderer) fx.burst(205, 569, false, true)
+        play('snowman')
+        this.ui({ reward: 3, message: '雪人送来一个冰凉的拥抱！' })
+        break
+      case 'sky':
+        fx.burst(x, y, true)
+        play('firework')
+        this.ui({ reward: 1 })
+        break
+      case 'pine':
+        this.magic = 5
+        if (!this.objects.renderer) fx.burst(416, 248)
+        play('star')
+        break
+      case 'snow':
+      case 'sparkle':
+        this.cursor = null
+        break
+      case 'sleigh':
+        this.enter('flight')
+        break
+      case 'cat':
+        this.enter('cat')
+        break
+      case 'tree':
+        this.resetInputs()
+        this.previous = [this.zoom, this.center]
+        this.edit = true
+        this.sync()
+        play('open')
+        break
+      case 'fire':
+        if (this.gift) this.collectGift()
+        else this.spawnGift()
+        break
+      case 'gift':
+        this.collectGift()
+        break
+      case 'place':
+        this.place(x, y)
+        break
+      case 'photo':
+        this.ui({ popup: 'photo' })
+        break
+      case 'flame':
+        this.lit = !this.lit
+        play('candle')
+        if (this.lit) this.ui({ reward: 8 })
+        save('candle', this.lit)
+        this.sync()
+        break
+      case 'spin':
+        this.angle += Math.PI * 0.4
+        this.energy = Math.max(0.35, this.energy)
+        play('snowman')
+        break
+      case 'wind':
+        this.energy = clamp(this.energy + 0.46, 0, 1)
+        play('wind')
+        if (!this.objects.renderer) fx.burst(this.key.x, this.key.y)
+        this.ui({ reward: 7, message: '发条动力 ' + Math.round(this.energy * 100) + '%' })
+        break
+    }
+  }
+  changeBag(change) {
+    const bag = { ...this.bag }
+    for (const [kind, by] of Object.entries(change)) {
+      if (bag[kind] + by < 0) return false
+      bag[kind] += by
+    }
+    this.bag = bag
+    save('bag', bag)
+    this.ui({ bag })
+    return true
+  }
+  enter(mode) {
+    if (this.edit) this.leaveMode()
+    if (this.scene !== (mode === 'flight' ? 'snow' : 'room')) this.go(mode === 'flight' ? 'snow' : 'room')
+    this.resetInputs()
+    this.mini = mode === 'flight' ? new FlightRun(this) : new CatVisit(this)
+    this.fx.particles = []
+    this.world.style.backgroundImage = 'none'
+    this.root.style.cursor = 'default'
+    this.audio.play(mode === 'cat' ? 'pet' : 'open')
+    this.sync()
+  }
+  leaveMode() {
+    this.resetInputs()
+    if (this.mini) {
+      this.mini = null
+      this.objects.show(this.scene, this.config.quality)
+      this.world.style.backgroundImage = this.objects.renderer ? 'none' : 'var(--art-' + this.scene + ')'
+    }
+    if (this.edit) {
+      this.edit = false
+      ;[this.zoom, this.center] = this.previous
+    }
+    this.sync()
+  }
+  ornament(x, y) {
+    return this.decorations.findLastIndex((o) => distance(x, y, o) < o.size * 0.54)
+  }
+  place(x, y) {
+    const index = this.ornament(x, y)
+    if (index >= 0) this.decorations.splice(index, 1)
+    else if (onTree(x, y)) {
+      if (this.decorations.length >= 48) return this.ui({ message: '圣诞树挂满了，点选挂饰可以取下' })
+      this.decorations.push({ i: this.selected || 1, x, y, size: rand(35, 48), rot: rand(-0.18, 0.18) })
+      this.ui({ reward: 4 })
+      this.fx.burst(x, y)
+    }
+    this.saveTree()
+  }
+  saveTree() {
+    this.treeRevision++
+    save('tree', this.decorations)
+    this.audio.play('bell')
+    this.sync()
+  }
+  spawnGift() {
+    this.gift = { x: 800, y: 470, age: 0, end: rand(630, 783) }
+    this.audio.play('gift')
+    this.fx.burst(800, 468)
+    this.sync()
+  }
+  collectGift() {
+    if (!this.gift) return
+    this.fx.burst(...(this.objects.anchors.gift || [this.gift.x, this.gift.y]))
+    this.gift = null
+    this.giftTimer = rand(10, 20)
+    this.changeBag({ gift: 1 })
+    this.audio.play('gift')
+    this.ui({ reward: 5, message: '圣诞礼盒已放入背包' })
+    this.sync()
+  }
+  points() {
+    return hotspots[this.scene].map(([id, x, y, description]) => {
+      const center = this.objects.anchors[id] || (id === 'wind' ? [this.key.x, this.key.y] : [x, y])
+      return [id, ...center, description]
+    })
+  }
+  nearest() {
+    if (!this.cursor) return null
+    const { x, y } = this.cursor
+    let best = 136,
+      result
+    for (const [id, cx, cy] of this.points()) {
+      const d = Math.hypot(x - cx, y - cy)
+      if (d < best) {
+        best = d
+        result = id
+      }
+    }
+    return result || this.hit(x, y)
+  }
+  interact() {
+    if (this.edit) {
+      const { x, y } = this.cursor || { x: 305, y: 298 }
+      return this.place(x, y)
+    }
+    if (this.cursor) return this.action(this.nearest(), this.cursor.x, this.cursor.y)
+    this.action(hotspots[this.scene][0][0])
+  }
+  pointerDown(e) {
+    if (this.paused || e.button !== 0) return
+    if (this.mini && this.pointers.size) return
+    this.root.setPointerCapture(e.pointerId)
+    this.pointers.set(e.pointerId, e)
+    if (this.mini) return this.mini.down(...this.screenPoint(e))
+    this.hover = null
+    const [x, y] = this.point(e)
+    const mark = e.target.closest('.mark')?.dataset.action
+    this.drag = {
+      x: e.clientX,
+      y: e.clientY,
+      center: this.center.slice(),
+      angle: this.angle,
+      look: this.look,
+      action: mark || this.hit(x, y),
+      moved: false,
+    }
+    this.cursor = null
+    if (this.pointers.size === 2) {
+      const [a, b] = this.pointers.values()
+      this.pinch = { zoom: this.zoom, length: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) }
+      this.drag.moved = true
+    }
+  }
+  screenPoint(e) {
+    const w = this.root.clientWidth,
+      h = this.root.clientHeight
+    return [e.clientX / w, e.clientY / h, w, h]
+  }
+  pointerMove(e) {
+    if (this.paused) return
+    if (this.mini) {
+      if (this.pointers.has(e.pointerId)) this.mini.move(...this.screenPoint(e))
+      return
+    }
+    const [x, y] = this.point(e)
+    if (!this.pointers.has(e.pointerId) || !this.drag) {
+      const name = this.hit(x, y)
+      this.hover = name === 'gift' ? 'fire' : name
+      this.root.style.cursor = name === 'snow' || name === 'sparkle' ? 'grab' : name ? 'pointer' : 'default'
+      return
+    }
+    this.pointers.set(e.pointerId, e)
+    if (this.pointers.size === 2 && this.pinch) {
+      const [a, b] = this.pointers.values()
+      this.setZoom(
+        this.pinch.zoom +
+          (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) - this.pinch.length) * 0.28,
+      )
+      return
+    }
+    if (this.pinch) return
+    const d = this.drag,
+      dx = (e.clientX - d.x) / this.scale,
+      dy = (e.clientY - d.y) / this.scale
+    if (Math.hypot(dx, dy) * this.scale > 6) d.moved = true
+    if (!d.moved) return
+    if (d.action === 'spin') this.angle = d.angle + dx * 0.0105
+    else if (d.action === 'wind') {
+      this.energy = Math.min(1, this.energy + Math.abs(dy - (d.lastY || 0)) * 0.004)
+      d.lastY = dy
+    } else if (!this.edit) {
+      this.center = [d.center[0] - dx, d.center[1] - dy]
+      if (this.objects.renderer) this.look = clamp(d.look - dx * 0.37, -134, 134)
+    }
+  }
+  pointerEnd(e) {
+    if (!this.pointers.delete(e.pointerId)) return
+    if (this.mini) {
+      if (!this.paused && e.type === 'pointerup') this.mini.up(...this.screenPoint(e))
+      else this.mini.cancel()
+      return
+    }
+    const d = this.drag
+    if (d && this.pointers.size === 0 && e.type === 'pointerup' && !this.paused) {
+      const [x, y] = this.point(e)
+      if (!d.moved) this.action(d.action, x, y)
+      else if (d.action === 'wind') this.action('wind')
+    }
+    if (!this.pointers.size) this.drag = this.pinch = null
+  }
+  step(dt) {
+    if (this.mini) return this.mini.step(dt)
+    const pressed = (a, b) => Number(this.keys.has(a) || this.keys.has(b))
+    const dx = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
+    const dy = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
+    this.greeting = Math.max(0, this.greeting - dt)
+    this.magic = Math.max(0, this.magic - dt)
+    if (dx || dy) {
+      const speed = (300 * dt) / this.scale
+      const p = this.cursor ?? { x: this.center[0], y: this.center[1] }
+      this.cursor = { x: clamp(p.x + dx * speed, 20, W - 20), y: clamp(p.y + dy * speed, 20, H - 20) }
+      this.center = [this.cursor.x, this.cursor.y]
+    }
+    if (this.scene === 'snow') {
+      if ((this.fireworkTimer -= dt) <= 0) {
+        this.fireworkTimer = rand(8, 17)
+        // Small, distant bursts only in the unobstructed, visible sky.
+        const lo = Math.max(198, this.left + 70),
+          hi = Math.min(1298, this.left + this.visibleWidth - 70)
+        if (hi > lo && this.top < 96) {
+          const x = rand(lo, hi)
+          const y = x < 530 ? rand(85, 178) : rand(54, 108)
+          if ((x < 883 || x > 1115) && (!this.sleigh.active || Math.abs(this.sleigh.x - x) > 188)) {
+            this.fx.burst(x, y, true, false, 0.51)
+            this.audio.play('distant')
+          } else this.fireworkTimer = 2.8
+        }
+      }
+      const s = this.sleigh
+      if (s.active) {
+        s.x += s.speed * dt
+        s.y =
+          (this.visibleWidth < 690 ? 138 : 101) + sinWave(this.t) * 13 + 62 * clamp((570 - s.x) / 180, 0, 1)
+        if (this.visibleHeight < 860 && this.zoom === 0) s.y += this.top * 0.86
+        if (s.x > W + 185) {
+          s.active = false
+          s.delay = rand(6, 18)
+        }
+      } else if ((s.delay -= dt) <= 0) {
+        Object.assign(s, { active: true, x: -165, speed: rand(48, 91) })
+      }
+    }
+    if (this.scene === 'room' && !this.edit) {
+      const g = this.gift
+      if (g) {
+        g.age += dt
+        const a = Math.min(g.age / 0.83, 1)
+        g.x = 800 + (g.end - 800) * a
+        g.y = 475 + 213 * a - 123 * Math.sin(a * Math.PI) + Math.sin(g.age * 3) * 7
+      } else if ((this.giftTimer -= dt) <= 0) this.spawnGift()
+    }
+    if (this.scene === 'globe') {
+      this.angle += dt * this.energy * 0.82
+      this.energy = Math.max(0, this.energy - 0.036 * dt)
+    }
+  }
+  animate = (now) => {
+    this.frame = requestAnimationFrame(this.animate)
+    if (
+      this.paused &&
+      !this.dirty &&
+      this.root.clientWidth === this.lastW &&
+      this.root.clientHeight === this.lastH
+    ) {
+      this.last = now
+      return
+    }
+    if (now - this.last < (this.config.quality === 0 ? 31 : 14)) return
+    this.dirty = false
+    this.lastW = this.root.clientWidth
+    this.lastH = this.root.clientHeight
+    // Keep aiming and delivery responsive even on slow, software-rendered devices.
+    const dt = Math.min(0.16, (now - this.last) * 0.001)
+    this.last = now
+    if (!this.paused) {
+      this.t += dt
+      this.step(dt)
+    }
+    this.layout()
+    this.objects.draw(this, this.photo || '')
+    if (this.mini) {
+      this.fx.play(this)
+      return
+    }
+    const anchors = this.objects.anchors
+    for (const mark of this.world.querySelectorAll('.mark')) {
+      const id = mark.dataset.action
+      mark.classList.toggle('near', id === this.hover && !this.drag)
+      const p = id === 'fire' && this.gift ? anchors.gift : anchors[id]
+      if (p) {
+        mark.style.left = p[0] + 'px'
+        mark.style.top = p[1] + ({ man: 64, door: 38, flame: 89, glass: 70 }[id] || 0) + 'px'
+      }
+    }
+    this.fx.draw(this, this.paused ? 0 : dt)
+    const pick = this.root.querySelector('.cursor')
+    if (pick) {
+      pick.hidden = !this.cursor
+      if (this.cursor) {
+        pick.style.left = this.cursor.x + 'px'
+        pick.style.top = this.cursor.y + 'px'
+        const nearest = this.nearest()
+        const label = this.points().find((p) => p[0] === nearest)?.[3]
+        pick.textContent = this.edit
+          ? '挂上 / 取下'
+          : nearest === 'flame' && this.lit
+            ? '吹灭蜡烛'
+            : label || '互动'
+      }
+    }
+  }
+  destroy() {
+    cancelAnimationFrame(this.frame)
+    this.objects.dispose()
+  }
+}
+function sinWave(t) {
+  return Math.sin(1.37 * t) + 0.52 * Math.sin(0.64 * t)
+}
