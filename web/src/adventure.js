@@ -1,4 +1,5 @@
 import { FlightRun, CatVisit, initialBag } from './play'
+import { lanterns, SnowBuild, snowySpot, validSnowy } from './snowPlay'
 import { HouseCat } from './houseCat'
 import { Objects } from './objects'
 import { Effects } from './effects'
@@ -29,6 +30,10 @@ export class Adventure {
     this.ui = ui
     this.bag = { ...initialBag, ...read('bag', {}) }
     this.cat = new HouseCat()
+    const snowy = read('snowy', null)
+    this.snowy = validSnowy(snowy) ? snowy : null
+    const lamps = read('lamps', {})
+    this.lamps = Object.fromEntries(Object.keys(lanterns).map((id) => [id, lamps[id] !== false]))
     this.treeRevision = 0
     this.decorations = read('tree', [])
     this.lit = read('candle', false)
@@ -58,6 +63,8 @@ export class Adventure {
     this.hover = null
     this.look = 0
     this.greeting = 0
+    this.chat = null
+    this.wave = 0
     this.fx.particles = []
     this.magic = 0
     this.mini = null
@@ -87,6 +94,9 @@ export class Adventure {
       bag: this.bag,
       lit: this.lit,
       hasGift: !!this.gift,
+      chat: this.chat,
+      snowy: this.snowy,
+      lamps: this.lamps,
       count: this.decorations.length,
     })
   }
@@ -161,6 +171,11 @@ export class Adventure {
     if (this.scene === 'snow') {
       const s = this.sleigh
       if (s.active && box(x, y, s.x, s.y, s.size * 1.1, s.size * 0.45)) return 'sleigh'
+      for (const [id, [cx, cy]] of Object.entries(lanterns)) {
+        const center = this.objects.anchors[id] || [cx, cy]
+        if (box(x, y, ...center, id.endsWith('Wall') ? 53 : 78, id.endsWith('Wall') ? 62 : 164)) return id
+      }
+      if (this.snowy && !this.objects.renderer && box(x, y, ...snowySpot, 158, 228)) return 'little'
       // Match the two gables and the long roof in the reference view.
       const roof = Math.min(190, 85 + Math.abs(x - 1000), 168 + Math.abs(x - 661))
       const sky = y < (x < 563 ? 363 : x > 1325 && x < 1453 ? 99 : roof)
@@ -207,6 +222,15 @@ export class Adventure {
     }
     const play = (n) => this.audio.play(n)
     const fx = this.fx
+    if (name !== 'man' && name !== 'little' && this.chat) this.closeChat()
+    if (Object.hasOwn(lanterns, name)) {
+      this.lamps = { ...this.lamps, [name]: !this.lamps[name] }
+      save('lamps', this.lamps)
+      play('lamp')
+      if (this.lamps[name]) fx.burst(x, y, false, false, 0.38)
+      this.sync()
+      return
+    }
     switch (name) {
       case 'door':
       case 'window':
@@ -217,13 +241,29 @@ export class Adventure {
           photo: name === 'frame',
         })
         break
-      case 'man':
-        this.greeting = 3
-        if (!this.objects.renderer) fx.burst(205, 569, false, true)
+      case 'little':
+      case 'man': {
+        if (name === 'little' && !this.snowy) return
+        this.resetInputs()
+        this.chat = name
+        // Leave the right side free for dialogue. On phones the card
+        // sits above the speaker, so keep the face centered instead.
+        const compact = this.root.clientWidth < 896 || this.root.clientWidth <= this.root.clientHeight * 1.1
+        this.center = [x + (compact ? 0 : this.visibleWidth * 0.24), 610]
+        if (name === 'man') this.greeting = 3
+        else this.wave = 2.1
+        if (!this.objects.renderer) fx.burst(x, y, false, true)
         play('snowman')
-        this.ui({ reward: 3, message: '雪人送来一个冰凉的拥抱！' })
+        this.sync()
+        if (name === 'man') this.ui({ reward: 3 })
         break
+      }
       case 'sky':
+        if (this.snowy) {
+          this.wave = 2.1
+          this.greeting = 3
+          this.sawFireworks = true
+        }
         fx.burst(x, y, true)
         play('firework')
         this.ui({ reward: 1 })
@@ -299,11 +339,37 @@ export class Adventure {
     this.ui({ bag })
     return true
   }
-  enter(mode) {
+  closeChat() {
+    this.chat = null
+    this.sync()
+  }
+  placeSnowy(style) {
+    if (!validSnowy(style)) return
+    this.snowy = style
+    const saved = save('snowy', style)
+    this.sawFireworks = false
+    this.leaveMode()
+    this.setZoom(0)
+    this.center = [349, 580]
+    this.look = 0
+    this.greeting = 3
+    this.wave = 2.1
+    this.fx.burst(...snowySpot, false, true, 1.4)
+    this.audio.play('success')
+    this.ui({ message: saved ? '小雪来做伴啦！点她可以换装。' : '小雪已加入庭院，浏览器未能保存作品。' })
+  }
+  enter(mode, editSnowy = false) {
     if (this.edit) this.leaveMode()
-    if (this.scene !== (mode === 'flight' ? 'snow' : 'room')) this.go(mode === 'flight' ? 'snow' : 'room')
+    this.chat = null
+    const scene = mode === 'cat' ? 'room' : 'snow'
+    if (this.scene !== scene) this.go(scene)
     this.resetInputs()
-    this.mini = mode === 'flight' ? new FlightRun(this) : new CatVisit(this)
+    this.mini =
+      mode === 'flight'
+        ? new FlightRun(this)
+        : mode === 'snowman'
+          ? new SnowBuild(this, editSnowy)
+          : new CatVisit(this)
     this.fx.particles = []
     this.world.style.backgroundImage = 'none'
     this.root.style.cursor = 'default'
@@ -360,7 +426,13 @@ export class Adventure {
     this.sync()
   }
   points() {
-    return hotspots[this.scene].map(([id, x, y, description]) => {
+    const spots = [...hotspots[this.scene]]
+    if (this.scene === 'snow') {
+      for (const [id, [x, y, label]] of Object.entries(lanterns))
+        spots.push([id, x, y, (this.lamps[id] ? '熄灭' : '点亮') + label])
+      if (this.snowy) spots.push(['little', ...snowySpot, '和小雪说话'])
+    }
+    return spots.map(([id, x, y, description]) => {
       const center = this.objects.anchors[id] || (id === 'wind' ? [this.key.x, this.key.y] : [x, y])
       return [id, ...center, description]
     })
@@ -475,6 +547,7 @@ export class Adventure {
     const dx = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
     const dy = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
     this.greeting = Math.max(0, this.greeting - dt)
+    this.wave = Math.max(0, this.wave - dt)
     this.magic = Math.max(0, this.magic - dt)
     if (dx || dy) {
       const speed = (300 * dt) / this.scale

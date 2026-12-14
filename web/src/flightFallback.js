@@ -172,7 +172,7 @@ function sleigh(c, run, travel) {
     paint(c, 'M67 47V99M51 104H87', null, gold, 10)
     for (let i = 0; i < 15; i++) {
       const u = (i * 0.619 + 0.15 * travel) % 1
-      ellipse(c, 67 + cos(i) * (5 + 12 * u), 112 + u * 125, 2.7 * (1 - u), 7 * (1 - u), '#ffec93cf')
+      ellipse(c, 67 + cos(i) * (5 + 12 * u), 112 + u * (60 + run.speed * 2), 2.7 * (1 - u), 7 * (1 - u), '#ffec93cf')
     }
     if (dash > 0) {
       c.fillStyle = vertical(c, 100, 140 * dash, '#fff5bb', '#ffe58600')

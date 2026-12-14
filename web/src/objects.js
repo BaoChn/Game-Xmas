@@ -1,3 +1,4 @@
+import { makeWorkshop, drawWorkshop } from './snowScene'
 import { makeFlight } from './flight'
 import { drawFlight } from './flightFallback'
 import { art } from './art'
@@ -170,6 +171,7 @@ export class Objects {
         canvas.height = Math.round(h * ratio)
       }
       if (mini.id === 'flight') return drawFlight(canvas, mini)
+      if (mini.id === 'snowman') return drawWorkshop(canvas, game)
       if (!this.catImage) {
         this.catImage = new Image()
         this.catImage.src = art.cat
@@ -199,6 +201,16 @@ export class Objects {
       const flight = this.cache.flight
       flight.update(mini, w / h)
       renderer.render(flight.scene, flight.camera)
+    } else if (mini.id === 'snowman') {
+      if (!this.cache.workshop) {
+        const scene = new T.Scene()
+        scene.environment = this.env.texture
+        scene.environmentIntensity = 0.25
+        this.cache.workshop = { scene, ...makeWorkshop(scene) }
+      }
+      const workshop = this.cache.workshop
+      workshop.update(game)
+      renderer.render(workshop.scene, workshop.camera)
     } else {
       this.active.update(game, photo)
       this.scenery.draw(renderer, this.active.scene, this.active.visit.camera, game, this.active.revision())

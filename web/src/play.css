@@ -485,3 +485,194 @@ button.camera {
     margin: 0;
   }
 }
+
+/* Carved score plaque and the three gilded delivery seals. */
+.result-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #08133124 6%, #05081988 90%);
+  pointer-events: none;
+}
+.run-summary.flight-result {
+  pointer-events: auto;
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: min(420px, 93vw);
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  gap: 13px;
+  padding: 29px 25px 25px;
+  border: 2px solid #f5c46c;
+  background-image: radial-gradient(ellipse, #34100799, #350f07d6), var(--art-hud);
+  background-size: cover, 230% 580%;
+  box-shadow: inset 0 0 0 4px #562907, inset 0 0 0 5px #d09c51, inset 0 0 35px #210503, 0 16px 55px #0b051799;
+}
+.flight-result:not(.instant) {
+  animation: result-rise 0.42s cubic-bezier(.17,.83,.35,1.26);
+}
+@keyframes result-rise {
+  from { opacity: 0; transform: translateY(14px) scale(.91); }
+}
+.flight-result h2 {
+  font-size: 27px;
+  letter-spacing: .11em;
+  text-shadow: 0 2px 0 #411203, 0 0 15px #ed8d2944;
+}
+.flight-result h2::before,
+.flight-result h2::after {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  vertical-align: middle;
+  background: linear-gradient(90deg, transparent, #ffdd78);
+  margin: 0 9px;
+}
+.flight-result h2::after { transform: rotate(180deg); }
+.flight-result .seal-palette {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.skip-tally {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 12px;
+  gap: 4px;
+  color: #ffdda5;
+  padding: 9px 5px;
+}
+.flight-result .flight-stars {
+  gap: 0;
+  width: 100%;
+  margin-top: 10px;
+}
+.flight-stars > span {
+  position: relative;
+  flex: 1;
+  color: #d8b793;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.flight-stars svg {
+  margin: 0 auto 4px;
+  width: 53px;
+  height: 53px;
+  fill: #2b0e08b0;
+  stroke: #b68553;
+  filter: drop-shadow(0 2px 0 #ffcd7126);
+}
+.flight-stars span:nth-child(2) svg {
+  scale: 1.23;
+  translate: 0 -9px;
+}
+.flight-stars .earned {
+  color: #ffdf91;
+}
+.flight-stars .earned svg {
+  fill: url(#flight-gold) #ffbb30;
+  stroke: #ffeda6;
+  filter: drop-shadow(0 3px 0 #a44c0b) drop-shadow(0 0 9px #ffcd6488);
+}
+.flight-result:not(.instant) .earned svg {
+  animation: star-arrives .45s cubic-bezier(.23,.77,.39,1.6);
+}
+.flight-result:not(.instant) .earned::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 31%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  color: #fff5ad;
+  box-shadow: 0 -37px, 29px -19px, 28px 20px, -32px 11px, -24px -28px;
+  animation: seal-glints .6s ease-out both;
+}
+@keyframes star-arrives {
+  from { transform: rotate(-23deg) scale(.35); opacity: .25; }
+}
+@keyframes seal-glints {
+  from { opacity: 1; transform: scale(.45); }
+  to { opacity: 0; transform: scale(1.4) rotate(18deg); }
+}
+.flight-result .tally {
+  color: #ffe6a3;
+  font: bold 17px var(--serif);
+  align-items: baseline;
+}
+.tally strong {
+  font: bold 50px/1 Georgia, serif;
+  color: #fff2c4;
+  text-shadow: 0 3px 1px #451201, 0 0 18px #fabb4a66;
+  font-variant-numeric: tabular-nums;
+}
+.flight-stats {
+  color: #ffdda1;
+  font-size: 14px;
+}
+.flight-stats svg:not(:first-child) {
+  margin-left: 12px;
+}
+.flight-result .earned-loot {
+  width: 100%;
+  gap: 18px;
+  padding: 9px 4px;
+  border-block: 1px solid #ffc86566;
+  background: linear-gradient(90deg, transparent, #26080361, transparent);
+}
+.flight-result .loot {
+  gap: 15px;
+  font-size: 17px;
+}
+.flight-result .loot .item,
+.flight-result .loot svg {
+  font-size: 24px;
+}
+.summary-actions .primary {
+  background: linear-gradient(#d44831, #911b18);
+  border: 1px solid #ffdd87;
+}
+.summary-actions button {
+  min-height: 40px;
+}
+main:has(.flight-result) .toast {
+  bottom: calc(var(--foot) + env(safe-area-inset-bottom));
+}
+@media (max-width: 420px) {
+  .run-summary.flight-result {
+    padding: 29px 13px 21px;
+  }
+  .flight-result h2 { font-size: 23px; }
+  .flight-result h2::before,
+  .flight-result h2::after { width: 12px; margin: 0 5px; }
+  .flight-result .flight-stars > span { font-size: 12px; }
+  .flight-result .earned-loot { gap: 12px; }
+  .flight-result .loot { gap: 10px; }
+}
+@media (max-height: 530px) {
+  .run-summary.flight-result {
+    gap: 6px;
+    padding: 16px 17px;
+    width: min(385px, 93vw);
+  }
+  .flight-result h2 { font-size: 20px; }
+  .flight-result .flight-stars { margin-top: 6px; }
+  .flight-stars svg { width: 34px; height: 34px; }
+  .flight-stars span:nth-child(2) svg { translate: 0 -5px; }
+  .flight-result .tally strong { font-size: 31px; }
+  .flight-result .earned-loot { padding-block: 4px; }
+  .flight-result .summary-actions button { min-height: 34px; }
+  main:has(.flight-result) .toast {
+    top: 4px;
+    bottom: auto;
+    font-size: 12px;
+    padding: 3px 10px;
+  }
+}

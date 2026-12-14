@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Heart,
   ChevronLeft,
@@ -9,6 +9,8 @@ import {
   RotateCcw,
   Circle,
   Trophy,
+  Star,
+  SkipForward,
   Fish,
   PawPrint,
 } from 'lucide-react'
@@ -34,6 +36,92 @@ function Loot({ stock }) {
           {n}
         </span>
       ))}
+    </div>
+  )
+}
+
+// Keep the tally on a separate clock from the finished game. Skipping it
+// never mutates the actual score, inventory or delivery state.
+function FlightResult({ game, run }) {
+  const { score, stars, phase, rings, lives, stock } = run
+  const [skip, setSkip] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [elapsed, setElapsed] = useState(0)
+  const duration = 1560
+  useEffect(() => {
+    if (skip) return
+    const start = performance.now()
+    let frame
+    let chimed = 0
+    function tick(now) {
+      const ms = Math.max(0, now - start)
+      setElapsed(ms)
+      if (chimed < stars && ms >= 310 + chimed * 340) {
+        game.audio.play('bell')
+        chimed++
+      }
+      if (ms < duration) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [game, skip, stars])
+  const done = skip || elapsed >= duration
+  const progress = done ? 1 : elapsed / duration
+  const display = Math.floor(score * (1 - (1 - progress) ** 2))
+  return (
+    <div className="result-shade">
+      <section className={'run-summary wood flight-result' + (skip ? ' instant' : '')} aria-label="飞行结算">
+        <h2>{phase === 'won' ? '礼物已送达' : '雪橇着陆'}</h2>
+        {!done && (
+          <button className="skip-tally" aria-label="跳过结算动画" onClick={() => setSkip(true)}>
+            跳过 <SkipForward size={14} />
+          </button>
+        )}
+        <svg className="seal-palette" aria-hidden="true">
+          <defs>
+            <linearGradient id="flight-gold" x2="0.25" y2="1">
+              <stop offset="0" stopColor="#fffacb" />
+              <stop offset=".45" stopColor="#ffdc58" />
+              <stop offset=".5" stopColor="#ffbe25" />
+              <stop offset="1" stopColor="#f58213" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div
+          className="flight-stars"
+          role="img"
+          aria-label={`飞行评价 ${stars}/3 星`}
+          aria-description="送达一次得一星，送达三次得两星，全程无伤且满 500 分得三星。"
+        >
+          {['送达 1 次', '送达 3 次', '无伤满 500 分'].map((label, i) => {
+            const earned = i < stars && (done || elapsed >= 310 + i * 340)
+            return (
+              <span key={label} className={earned ? 'earned' : ''}>
+                <Star strokeWidth={1.4} />
+                {label}
+              </span>
+            )
+          })}
+        </div>
+        <p className="tally" aria-label={`本次得分 ${score} 分`}>
+          <strong aria-hidden="true">{display}</strong> 分
+        </p>
+        <p className="flight-stats">
+          <Circle className="hoop" /> {rings}/3
+          <Heart fill="#eb5647" /> {lives}/3
+          <Trophy /> 最高 {game.bag.best} 分
+        </p>
+        <div className="earned-loot">
+          <small>已入背包</small>
+          <Loot stock={stock} />
+        </div>
+        <div className="summary-actions">
+          <button onClick={() => game.leaveMode()}>返回庭院</button>
+          <button className="primary" onClick={() => run.command('start')}>
+            <RotateCcw />
+            再飞一次
+          </button>
+        </div>
+      </section>
     </div>
   )
 }
@@ -88,7 +176,7 @@ export function PlayHUD({ game }) {
       </>
     )
   const direction = ['左', '中', '右'][mini.nextLane + 1]
-  const over = phase === 'won' || phase === 'lost'
+  if (phase === 'won' || phase === 'lost') return <FlightResult run={mini} game={game} />
   const ready = phase === 'ready'
   return (
     <>
@@ -136,9 +224,9 @@ export function PlayHUD({ game }) {
           <p>左右换道，飞跃冰晶，穿过 3 道金环送礼</p>
         </div>
       )}
-      {(over || phase === 'paused') && (
+      {phase === 'paused' && (
         <div className="run-summary wood">
-          <h2>{over ? (phase === 'won' ? '礼物已送达' : '雪橇着陆') : '飞行暂停'}</h2>
+          <h2>飞行暂停</h2>
           <p>
             <Trophy />
             {score} 分　·　最高 {game.bag.best} 分
@@ -148,8 +236,8 @@ export function PlayHUD({ game }) {
           <div>
             <button onClick={() => game.leaveMode()}>返回庭院</button>
             <button className="primary" onClick={() => mini.command('start')}>
-              {over ? <RotateCcw /> : <Play />}
-              {over ? '再飞一次' : '继续飞行'}
+              <Play />
+              继续飞行
             </button>
           </div>
         </div>

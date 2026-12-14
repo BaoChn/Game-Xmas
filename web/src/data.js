@@ -24,7 +24,7 @@ export const goals = [
   '点燃桌上的蜡烛',
 ]
 export const defaults = {
-  music: 0.48,
+  music: 0.3,
   effects: 0.7,
   ambient: 0.52,
   muted: false,

@@ -1,3 +1,5 @@
+import { defaults } from './data'
+
 // Original 6/8 waltz. Each bar has a chord and up to six eighth-note pitches
 // (MIDI numbers). Zero and omitted beats leave room for the chimes to ring.
 const chords = {
@@ -66,7 +68,7 @@ const cooldown = { pet: 0.82, meow: 0.72, pickup: 0.09, ice: 0.42, jump: 0.24, d
 
 export class ChristmasAudio {
   constructor() {
-    this.settings = { music: 0.55, effects: 0.75, ambient: 0.5, muted: false, scene: 'snow' }
+    this.settings = { ...defaults, scene: 'snow' }
     this.lastEffect = new Map()
   }
 
@@ -336,6 +338,18 @@ export class ChristmasAudio {
       case 'throw':
         noise(0, 710, 0.28, 0.4, 0.08)
         this.tone(fx, t, 780, 0.076, 0.42, undefined, 0.02, 205)
+        break
+      case 'roll':
+        for (let i=0;i<5;i++) noise(.125*i,570+150*i,.095,.27,.056)
+        break
+      case 'pack':
+        noise(0, 680, .24, .24, .012)
+        this.tone(fx,t,172,.14,.164,this.felt,.011,84)
+        this.chime(fx,t+.084,86,.081,.65)
+        break
+      case 'lamp':
+        noise(0,2800,.11,.079,.003)
+        this.chime(fx,t+.04,91,.084,.61)
         break
       case 'snowman':
         this.tone(fx, t, 344, 0.11, 0.23, this.felt, 0.023, 571)

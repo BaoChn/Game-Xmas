@@ -9,7 +9,7 @@ const fallback = process.env.DISABLE_WEBGL === '1'
 const errors = []
 
 async function exercise(page, url) {
-  page.setDefaultTimeout(60000)
+  page.setDefaultTimeout(90000)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const count = (n) =>
     page.waitForFunction((n) => JSON.parse(localStorage.getItem('xmas.collection') || '[]').length === n, n)
@@ -36,6 +36,7 @@ async function exercise(page, url) {
   await button('设置').click()
   await button('流畅').click()
   await button('声音').click()
+  assert.equal(await page.getByRole('slider', { name: '背景音乐', exact: true }).inputValue(), '30')
   await page.getByRole('switch', { name: '全部静音' }).click()
   await button('关闭').click()
   await button('放大').click()
@@ -53,6 +54,40 @@ async function exercise(page, url) {
   await count(1)
   await button('问候雪人').click()
   await count(2)
+  const chat = page.getByRole('dialog', { name: '雪人的对话', exact: true })
+  await chat.waitFor()
+  const greeting = await chat.locator('p').textContent()
+  await button('再聊一句').click()
+  assert.notEqual(await chat.locator('p').textContent(), greeting)
+  await button('一起堆雪人').click()
+  for (let i = 0; i < 3; i++) {
+    await page.getByLabel(`雪球进度 ${i}/3`, { exact: true }).waitFor()
+    await button('滚雪球').click()
+    await button('放上去').click()
+  }
+  const outfit = { hat: 1, scarf: 1, face: 1 }
+  for (const part of ['帽子', '围巾', '表情']) await button('下一款' + part).click()
+  await button('放到庭院').click()
+  assert.deepEqual(await saved('snowy'), outfit)
+  await button('和小雪说话').click()
+  await page.getByRole('dialog', { name: '小雪的对话', exact: true }).waitFor()
+  await button('给小雪换装').click()
+  for (const choice of ['帽子，小熊帽', '围巾，莓红', '表情，眨眼']) await button(choice).waitFor()
+  await button('下一款帽子').click()
+  await button('帽子，礼帽').waitFor()
+  await button('返回庭院').click()
+  assert.deepEqual(await saved('snowy'), outfit)
+
+  // Verify each toggle independently, then leave a mixed state to check after reload.
+  const lamps = { leftLamp: true, rightLamp: true, leftWall: true, rightWall: true }
+  const labels = { leftLamp: '左路灯', rightLamp: '右路灯', leftWall: '左壁灯', rightWall: '右壁灯' }
+  for (const key of [...Object.keys(lamps), 'leftLamp', 'rightWall']) {
+    await button((lamps[key] ? '熄灭' : '点亮') + labels[key]).click()
+    lamps[key] = !lamps[key]
+    await button((lamps[key] ? '熄灭' : '点亮') + labels[key]).waitFor()
+    assert.deepEqual(await saved('lamps'), lamps)
+  }
+  console.log('Snowman building, outfit editing and four independent lights OK')
   if (!fallback) {
     // Foreground parallax at the widest view is only possible in the 3D scene.
     const man = button('问候雪人')
@@ -85,6 +120,10 @@ async function exercise(page, url) {
   await page.getByLabel('送达 2/3').waitFor()
   await button(left ? '向右换道' : '向左换道').click()
   await page.getByText('礼物已送达', { exact: true }).waitFor()
+  // This route crosses the last ice crystal without jumping and loses one life.
+  await page.getByRole('img', { name: '飞行评价 2/3 星', exact: true }).waitFor()
+  await button('跳过结算动画').waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.flight-stars .earned').count(), 2)
   await button('返回庭院').click()
   await count(3)
   const loot = await saved('bag')
@@ -170,6 +209,11 @@ async function exercise(page, url) {
   await page.locator('main.ready').waitFor()
   await count(8)
   await button('取消静音').waitFor()
+  await button('和小雪说话').waitFor()
+  assert.deepEqual(await saved('snowy'), outfit)
+  for (const [key, label] of Object.entries(labels)) {
+    await button((lamps[key] ? '熄灭' : '点亮') + label).waitFor()
+  }
   assert.equal((await saved('bag')).fed, 1)
   assert.equal(await saved('breed'), 'ragdoll')
   await button('打开背包').click()

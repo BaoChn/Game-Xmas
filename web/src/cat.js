@@ -6,11 +6,11 @@ const { cos, sin, exp, PI, abs } = Math
 const v = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = (x) => Math.max(0, Math.min(1, x))
 const bell = (x, w) => exp(-(x * x) / (w * w))
-const ginger = new T.Color(0xffab58)
-const stripe = new T.Color(0xb94b1b)
+const ginger = new T.Color(0xffaa4e)
+const stripe = new T.Color(0xce561d)
 const ivory = new T.Color(0xfff4db)
 const peach = new T.Color(0xff9d89)
-const ink = 0x371623
+const ink = 0x301721
 
 function group(parent, x = 0, y = 0, z = 0) {
   const o = new T.Group()
@@ -41,20 +41,25 @@ function batch(parent, material) {
       paint,
     )
   }
-  function line(paint, r, ...pts) {
+  function stroke(paint, r, whisker, pts) {
     const path = new T.CatmullRomCurve3(pts.map((p) => v(...p)))
     const strand = new T.TubeGeometry(path, (pts.length - 1) * 6, r, 6)
     const { position, normal, uv } = strand.attributes
     // Taper the ends of each whisker or curved expression line.
     for (let i = 0; i < position.count; i++) {
       const x = uv.getX(i)
-      const taper = r < 0.25 ? x * x * 0.7 : Math.pow(2 * x - 1, 6) * 0.62
+      const taper = whisker ? x * 0.27 : Math.pow(2 * x - 1, 6) * 0.62
       position.setXYZ(
         i,
         position.getX(i) - r * taper * normal.getX(i),
         position.getY(i) - r * taper * normal.getY(i),
         position.getZ(i) - r * taper * normal.getZ(i),
       )
+    }
+    if (whisker) {
+      oval(paint, ...pts[0], r, r, r, 10)
+      const tip = r * 0.73
+      oval(paint, ...pts[pts.length - 1], tip, tip, tip, 10)
     }
     return add(strand, paint)
   }
@@ -64,7 +69,13 @@ function batch(parent, material) {
     parts.forEach((p) => p.dispose())
     return o
   }
-  return { add, oval, line, finish }
+  return {
+    add,
+    oval,
+    finish,
+    line: (paint, r, ...pts) => stroke(paint, r, false, pts),
+    whisker: (paint, r, ...pts) => stroke(paint, r, true, pts),
+  }
 }
 
 function coat(style) {
@@ -90,7 +101,7 @@ function coat(style) {
   return new T.MeshStandardMaterial({
     vertexColors: true,
     bumpMap: grain,
-    bumpScale: style.name === 'devon' ? 0.33 : 0.19,
+    bumpScale: style.name === 'devon' ? 0.05 : 0.06,
     roughness: 0.93,
     emissive: 0x452113,
     emissiveIntensity: 0.23,
@@ -107,13 +118,24 @@ function tabby(x, y, z) {
   )
   const temple = clamp((a - 20) / 10) * (bell(y - 0.3 * a + 6, 2.1) + bell(y - 0.16 * a + 9, 1.8))
   base.lerp(stripe, clamp(tuft * 1.8 + temple * 1.42))
-  const chin = -8 - 0.13 * a + 0.78 * sin(0.32 * a)
-  const blaze = 1.5 + 10 * exp((-a * a) / 29) - a * 0.78
-  base.lerp(ivory, clamp((Math.max(chin, blaze) - y) * 0.63) * clamp(z / 12))
-  base.lerp(peach, 0.81 * bell(a - 22, 4) * bell(y + 9.2, 3.6) * clamp(z / 8))
-  const cheek = bell(a - 13.9, 7.2) * bell(y + 1, 8)
-  return base.multiplyScalar(0.76 + 0.24 * clamp((y + 23) / 11) - 0.36 * cheek * clamp(z / 15))
+  const chin = -8.5 + 0.05 * a
+  const blaze = 11 - 1.35 * a + 0.012 * a * a
+  return base.lerp(ivory, clamp((Math.max(chin, blaze) - y) * 0.94) * clamp(z / 7))
 }
+
+// The cheeks and little round muzzle are part of one continuous surface.
+// Depth is shared by the coat baker, the mesh and each stroke of the smile.
+function faceRadius(y) {
+  return 34.9 + 2.6 * bell(y + 0.39, 0.54) - 1.95 * y
+}
+
+function faceDepth(x, y) {
+  const h = y / 27
+  const z = Math.sqrt(Math.max(0, 1 - h * h - (x / faceRadius(h)) ** 2))
+  return z * (27 - 1.6 * h + 4.1 * bell(x, 12) * bell(y + 10, 7.6))
+}
+
+const blush = new T.Color(0xff898e)
 
 // Bake a fine coat pattern in spherical UVs so the markings follow the
 // cheeks smoothly even at feeding distance. The mesh can stay quite light.
@@ -133,12 +155,13 @@ function headCoat(fur, style) {
     const r = sin(latitude)
     for (let i = 0; i < width; i++) {
       const t = (2 * PI * (i + 0.5)) / width
-      const x = -cos(t) * r * (32 + 3.5 * bell(ny + 0.28, 0.48))
-      const y = ny * 26
-      const z = sin(t) * r * (26 - ny * 1.3)
-      const sample = sampleFur(x + 0.25 * noise(), y + 1.1 * noise(), z).multiplyScalar(
-        0.963 + 0.074 * noise(),
-      )
+      const x = -cos(t) * r * faceRadius(ny)
+      const y = ny * 27
+      const z = sin(t) * r * 27
+      const sample = sampleFur(x, y, z)
+      const patch = ((abs(x) - 23.65) / 5.25) ** 2 + ((y + 9.15) / 4.05) ** 2
+      const pink = clamp((1.13 - patch) * 3.2) * clamp(z / 10)
+      sample.lerp(blush, 0.82 * pink).multiplyScalar(0.988 + 0.022 * noise())
       pixels.set([sample.r * 255, sample.g * 255, sample.b * 255, 255], (j * width + i) * 4)
     }
   }
@@ -156,7 +179,7 @@ function headCoat(fur, style) {
 function ear(parent, fur, side, style) {
   const wide = style.name === 'devon'
   const [width, height] = style.earSize
-  const pivot = group(parent, side * (wide ? 21 : 19), wide ? 9 : 13, -2)
+  const pivot = group(parent, side * (wide ? 20 : 17.45), wide ? 10 : 13, 0)
   const base = new T.Color(style.ear),
     rim = new T.Color(style.rim),
     innerEar = new T.Color(style.inner)
@@ -168,15 +191,15 @@ function ear(parent, fur, side, style) {
     const x = p.getX(i),
       z = p.getZ(i),
       t = (p.getY(i) + 1) * 0.5
-    const w = 1.42 - t * (style.name === 'siamese' ? 1.18 : 1)
-    p.setXYZ(i, x * width * w + side * ((wide ? 11 : 9) * t), t * height - 5, z * 7 * w - t)
+    const w = 1.43 - t * 1.14
+    p.setXYZ(i, x * width * w + side * ((wide ? 11 : 9.15) * t), t * height - 5, z * 9.5 * w + 1)
     const a = abs(x) / Math.max(0.001, Math.sqrt(4 * t * (1 - t)))
-    const inner = clamp(((wide ? 0.8 : 0.73) - a) * 10) * clamp((0.86 - t) * 20) * clamp((t - 0.26) * 20)
+    const inner = clamp(((wide ? 0.8 : 0.73) - a) * 10) * clamp((0.89 - t) * 20) * clamp((t - 0.26) * 20)
     colors.push(
       base
         .clone()
         .lerp(rim, inner)
-        .lerp(innerEar, clamp(inner * 2 - 1) * clamp((0.58 - a) * 9) * clamp((0.77 - t) * 17)),
+        .lerp(innerEar, clamp(inner * 2 - 1) * clamp((0.58 - a) * 9) * clamp((0.825 - t) * 17)),
     )
     if (z < 0) colors[i].copy(base)
     else if (wide) p.setZ(i, p.getZ(i) - 4.8 * inner * bell(t - 0.55, 0.26))
@@ -188,31 +211,31 @@ function ear(parent, fur, side, style) {
 }
 
 function eye(parent, side, shiny, glint, style) {
-  const pivot = group(parent, side * 14, -1.28, 23.9)
-  pivot.rotation.y = side * 0.29
+  const pivot = group(parent, side * 14.6, -1.85, faceDepth(14.6, -1.85) - 0.55)
+  pivot.rotation.y = side * 0.35
   pivot.rotation.z = side * style.tilt
   pivot.scale.set(...style.eyeSize, 1)
   const lid = group(pivot)
   const eye = batch(lid, shiny)
   const sea = new T.Color(style.iris),
     deep = new T.Color(style.irisDeep)
-  const colored = style.name !== 'orange'
-  eye.oval(ink, 0, 0.35, -0.23, 7, 7.94, 3.48, 28)
-  eye.oval(
-    (x, y) => sea.clone().lerp(deep, clamp((y + 6) / (colored ? 10 : 6))),
-    0,
-    -0.36,
-    0.13,
-    6.55,
-    7.17,
-    3.47,
-    28,
-  )
-  eye.oval(0x151226, -side * 0.24, 0.66, 1.39, colored ? 4.26 : 5.47, colored ? 5.47 : 6.08, 3, 26)
+  const pupil = new T.Color(0x211324),
+    rim = new T.Color(ink)
+  // Concentric iris rings on one smooth dome avoid intersecting spheres
+  // and keep the eye perfectly round from the sides.
+  const iris = new T.SphereGeometry(1, 40, 32).rotateX(PI / 2).scale(7.12, 6.95, 3.85)
+  const width = style.name === 'orange' ? 5.15 : 4.26
+  eye.add(iris, (x, y, z) => {
+    const d = Math.hypot(x, y)
+    if (z < 0) return rim
+    const hue = sea.clone().lerp(deep, clamp((y + 5.8) / 10.6))
+    const center = Math.hypot(x + 0.19 * side, y - 0.62)
+    return hue.lerp(pupil, clamp((width + 0.29 - center) * 2)).lerp(rim, clamp((d + 0.07 * y - 6.05) * 2.5))
+  })
   eye.finish()
   const sparks = batch(lid, glint)
-  sparks.oval(0xfff9dd, -1.82, 3.38, 3.72, 1.64)
-  sparks.oval(0xc1f5ff, 2.36, -2.06, 3.78, 0.72)
+  sparks.oval(0xfff9dd, -1.89, 2.75, 3.27, 1.71)
+  sparks.oval(0xc1f5ff, 2.56, -2.16, 3.48, 0.8)
   sparks.finish()
   const arch = batch(pivot, shiny)
   arch.line(ink, 0.75, [-6, -1.2, 1], [0, 0.92, 1.48], [6, -1.2, 1])
@@ -226,69 +249,32 @@ function eye(parent, side, shiny, glint, style) {
 }
 
 function face(head, fur, shiny, glint, style) {
-  const ragdoll = style.name === 'ragdoll',
-    devon = style.name === 'devon'
-  const wedge = style.name === 'siamese' || devon
-  const b = batch(head, fur)
-  const skull = new T.SphereGeometry(1, 48, 32)
+  const skull = new T.SphereGeometry(1, 80, 56)
   const p = skull.attributes.position
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i)
-    const r = wedge ? 32 + 2.1 * bell(y, 0.45) + y * 4 : 32 + 3.5 * bell(y + 0.28, 0.48)
-    p.setXYZ(i, x * r, y * 26, z * (26 - y * 1.3))
+    const h = p.getY(i),
+      x = p.getX(i) * faceRadius(h),
+      y = h * 27
+    p.setXYZ(i, x, y, p.getZ(i) > 0 ? faceDepth(x, y) : p.getZ(i) * 27)
   }
   skull.computeVertexNormals()
   head.add(new T.Mesh(skull, headCoat(fur, style)))
-  for (const s of [-1, 1]) {
-    b.oval(style.muzzle, 4.2 * s, -9.2, 23.6, 7.4, 5.54, 5.7, 28, s * 0.19)
-    // Tapered cheek tufts blending into each side of the face.
-    if (ragdoll) {
-      for (let j = 0; j < 5; j++) {
-        const tilt = 0.19 - 0.21 * j
-        b.oval(
-          j < 2 ? 0x837e92 : style.bib,
-          (27 - j * 1.75) * s,
-          -4.8 - j * 3.4,
-          2,
-          11.5,
-          5,
-          7.8,
-          16,
-          s * tilt,
-        )
-      }
-    } else if (!wedge) {
-      b.oval(0xffab58, 30 * s, -5.5, 0, 6.3, 2.08, 3.65, 14, s * 0.24)
-      b.oval(0xffdca7, 28 * s, -11, 0, 6.7, 2.14, 3, 14, -s * 0.14)
-    }
-  }
-  b.finish()
   const features = batch(head, shiny)
   for (const s of [-1, 1]) {
-    features.line(style.brow, 0.62, [s * 10, 8, 23.8], [s * 13, 9.6, 22.8], [s * 16, 9.4, 21.1])
-    features.line(
-      ink,
-      0.46,
-      [0, -10.2, 28.13],
-      [2 * s, -11.7, 28.6],
-      [4.6 * s, -11.5, 28.95],
-      [6.3 * s, -10.1, 29.08],
-    )
-    for (const [x, y] of [
-      [7, -7.9],
-      [8.3, -9.2],
-      [9.3, -7.5],
-    ])
-      features.oval(0xba7356, x * s, y, 28.92 - 0.32 * (x - 7), 0.35)
+    const smile = [
+      [0, -10.4],
+      [2.3, -12],
+      [4.6, -11.8],
+      [6.2, -10.1],
+    ]
+    features.line(ink, 0.62, ...smile.map(([x, y]) => [s * x, y, faceDepth(x, y) + 0.27]))
   }
-  features.line(ink, 0.46, [0, -8.4, 28.9], [0, -10.3, 28.26])
+  features.line(ink, 0.49, [0, -8.4, faceDepth(0, -8.4) + 0.27], [0, -10.5, faceDepth(0, -10.5) + 0.27])
   const nose = new T.SphereGeometry(1, 24, 18)
   const np = nose.attributes.position
   for (let i = 0; i < np.count; i++) {
     const y = np.getY(i)
-    np.setXYZ(i, np.getX(i) * (2.67 + y * 1.1), y * 1.83 - 7.2, np.getZ(i) * 1.86 + 28.84)
+    np.setXYZ(i, np.getX(i) * (2.48 + y * 1.25), y * 1.67 - 7.5, np.getZ(i) * 1.43 + 29.73)
   }
   nose.computeVertexNormals()
   features.add(nose, style.nose)
@@ -296,12 +282,12 @@ function face(head, fur, shiny, glint, style) {
   const whiskers = batch(head, fur)
   for (const s of [-1, 1])
     for (const angle of [-1, 0, 1]) {
-      whiskers.line(
-        0xfff2d7,
-        0.19,
-        [s * 11, -11 + angle * 1.55, 25],
-        [s * (devon ? 21 : 27), -10.6 + angle * 2.2, 27],
-        [s * ((devon ? 30 : 41) - angle * 1.3), (devon ? -13.5 : -12) + angle * 5.5, 25],
+      whiskers.whisker(
+        style.name === 'siamese' ? 0xfff1d4 : 0x583232,
+        0.415,
+        [s * 12, -11.6 + angle * 1.5, 25.7],
+        [s * 26, -11 + angle * 3.7, 24.2],
+        [s * ((style.name === 'devon' ? 37 : 41) - 0.7 * angle), -12.8 + angle * 7, 21],
       )
     }
   whiskers.finish()
@@ -324,86 +310,122 @@ function face(head, fur, shiny, glint, style) {
   }
 }
 
+// Smooth elliptical sections from shoulder to toes. A single skin keeps
+// the profile soft even when the cat presents the undersides of its paws.
+function loft(profile, shape) {
+  const curve = new T.CatmullRomCurve3(profile.map((p) => v(...p)))
+  const mesh = new T.SphereGeometry(1, 48, 40)
+  const { position: p, uv } = mesh.attributes
+  const ring = v(0, 0, 0)
+  for (let i = 0; i < p.count; i++) {
+    const angle = uv.getX(i) * 2 * PI
+    curve.getPoint(1 - uv.getY(i), ring)
+    const { x: w, y, z: d } = ring
+    const point = shape(-cos(angle) * w, y, sin(angle) * d)
+    p.setXYZ(i, ...point)
+  }
+  mesh.computeVertexNormals()
+  return mesh
+}
+
 function body(object, fur, style) {
   const torso = group(object)
   const b = batch(torso, fur)
   const tabby = style.name === 'orange',
-    fluffy = style.name === 'ragdoll'
+    fluffy = style.name === 'ragdoll',
+    pointed = style.name === 'siamese'
   const base = new T.Color(style.torso),
     bib = new T.Color(style.bib),
     pawColor = new T.Color(style.paw)
-  b.oval(
+  const haunch = loft(
+    [
+      [0, 57, 0],
+      [15, 51, 14],
+      [21, 42, 19],
+      [25, 33, 22],
+      [31, 23, 24],
+      [33, 15, 24],
+      [31, 6, 21],
+      [24, 1, 16],
+      [0, -0.3, 0],
+    ],
     (x, y, z) => {
-      const c = base.clone().lerp(bib, clamp(z / 7) * clamp((14 + 4 * cos(y * 0.17) - abs(x)) * 0.3))
-      return c.multiplyScalar(
-        0.97 - 0.52 * bell(y - 38, 10) - 0.27 * bell(y, 12) - 0.26 * bell(abs(x) - 11, 8) * bell(y - 15, 12),
-      )
+      const ruff = fluffy ? bell(y - 35, 10) : 0
+      return [
+        x * (1 + 0.064 * ruff),
+        y,
+        z - 6 + ruff * 0.87 + 4 * bell(y - 39, 13) + 4 * bell(abs(x) - 23, 8) * bell(y - 10, 10),
+      ]
     },
-    0,
-    25,
-    -4,
-    24.9,
-    27,
-    22.6,
-    36,
   )
-  for (const s of [-1, 1]) {
-    b.oval(
-      (x, y) =>
-        tabby
-          ? ginger
-              .clone()
-              .lerp(stripe, clamp(0.9 * bell(y - 17, 1.4) + bell(y - 23, 1.8)) * clamp((abs(x) - 23) / 6))
-          : base.clone().lerp(pawColor, clamp((17 - y) / 16)),
-      s * 22.6,
-      15,
-      -4,
-      11,
-      15,
-      17,
-      28,
-      -s * 0.18,
+  b.add(haunch, (x, y, z) => {
+    const a = abs(x)
+    const breast = 13 + 5 * bell(y - 33, 11)
+    const c = base.clone().lerp(bib, clamp(z / 6) * clamp((breast - a) * 0.4))
+    if (tabby)
+      c.lerp(
+        stripe,
+        clamp((a - 22) * 0.12) *
+          clamp(1.26 * bell(y - 16 - 0.26 * (a - 28), 1.8) + 1.3 * bell(y - 22 - 0.19 * (a - 28), 1.8)),
+      )
+    return c.multiplyScalar(
+      1 - 0.44 * bell(y - 38, 9) - 0.31 * bell(y, 7) - 0.25 * bell(a - 11, 8) * bell(y - 15, 12),
     )
-    b.oval(style.paw, s * 23, 5, 6, 8.8, 5.9, 10.2)
-  }
-  if (fluffy) {
-    b.oval(style.bib, 0, 39, 0, 27, 16.5, 22, 28)
-    for (let j = -3; j <= 3; j++) {
-      b.oval(style.bib, 6.8 * j, 34 + abs(j) * 1.5, 16 - j * j * 0.99, 8.7, 10.9, 7, 16, -0.25 * j)
-    }
+  })
+  for (const side of [-1, 1]) {
+    b.oval(
+      (x, y) => pawColor.clone().lerp(base, clamp((y - (pointed ? 7.5 : 6)) * 0.36)),
+      side * 22,
+      5.35,
+      8.4,
+      9,
+      5.66,
+      10.4,
+      28,
+    )
   }
   b.finish()
+  let pads
   const paws = [-1, 1].map((s) => {
     const joint = group(object, s * 10, 30, 8)
     joint.scale.x = style.bodyWidth
     const paw = batch(joint, fur)
-    paw.oval(
-      (x, y) =>
-        tabby
-          ? ginger
-              .clone()
-              .lerp(stripe, 0.75 * bell(y + 10 + x * 0.17, 1.83))
-              .lerp(ivory, clamp((-y - 15) * 0.55))
-          : base.clone().lerp(pawColor, clamp((-y - 4) / 15)),
-      0,
-      -10,
-      4,
-      7.8,
-      16,
-      8,
-      26,
+    const sleeve = loft(
+      [
+        [0, 12, 0],
+        [7, 8, 6],
+        [9, 1, 9],
+        [8.5, -9, 9],
+        [8.1, -16, 8.6],
+        [9.1, -21, 10.5],
+        [9.1, -25, 11],
+        [7, -29, 9],
+        [0, -30, 0],
+      ],
+      (x, y, z) => {
+        const tips = clamp((z - 4) * 0.15) * clamp((-y - 18) * 0.13)
+        const toes = bell(abs(x) - 2.55, 0.8)
+        return [x + s * (1.7 - 2.4 * clamp((-y - 2) * 0.05)), y, z + 4.1 - 0.24 * y - 1.34 * toes * tips]
+      },
     )
-    paw.oval(style.paw, 0, -23.3, 9, 8.45, 6.8, 10.8, 24)
-    for (const dx of [-1, 0, 1]) paw.oval(style.paw, 4.5 * dx, -25, 15, 3.08, 4.17, 5.83)
-    // Pads on the underside of the raised paw.
+    paw.add(sleeve, (x, y, z) => {
+      const c = base.clone()
+      if (tabby) c.lerp(stripe, 0.87 * bell(y + 9.7 + s * x * 0.22, 1.72) * clamp(s * x * 0.13 + 0.51))
+      c.lerp(pawColor, pointed ? clamp((-y - 5) * 0.071) : clamp((-y - 15 + 0.12 * s * x) * 0.5))
+      if (fluffy) c.lerp(bib, clamp((y + 15) / 14) * clamp((4 - x * s) / 6))
+      const groove = bell(abs(x + s * 0.7) - 2.55, 0.85) * clamp((z - 15) * 0.22) * clamp((-y - 18) * 0.22)
+      return c.multiplyScalar(1 - 0.27 * groove - 0.23 * bell(y + 30, 3) - 0.28 * bell(y - 9, 8))
+    })
     if (s < 0) {
-      paw.oval(peach, 0, -30, 10, 3.55, 0.69, 3, 14)
-      for (const dx of [-1, 0, 1]) paw.oval(peach, 4.5 * dx, -29, 16.1, 1.73, 0.72, 1.97, 12)
+      const beans = batch(joint, fur)
+      beans.oval(peach, 0, -29.9, 10, 3.55, 0.88, 3, 18)
+      for (const dx of [-1, 0, 1]) beans.oval(peach, 4.5 * dx, -29.21, 16.1, 1.76, 1.01, 1.96, 16)
+      pads = beans.finish()
     }
     paw.finish()
     return joint
   })
-  return { paws, torso }
+  return { paws, torso, pads }
 }
 
 function tail(object, fur, style) {
@@ -412,10 +434,10 @@ function tail(object, fur, style) {
   const standing = [
     [10, 13, -18],
     [29, 11, -31],
-    [43, 15, -22],
-    [49, 29, -16],
-    [48, 43, -13],
-    [42, 49, -10],
+    [43, 16, -22],
+    [49, 29, -17],
+    [49, 43, -14],
+    [43, 53, -11],
   ]
   const curled = [
     [26, 18, -11],
@@ -427,10 +449,10 @@ function tail(object, fur, style) {
   ]
   const curve = new T.CatmullRomCurve3(standing.map((p) => v(...p)))
   const rings = 44,
-    sides = 14
+    sides = 20
   const path = new T.TubeGeometry(curve, rings, r, sides)
   const uv = path.attributes.uv
-  const tip = style.name === 'orange' ? ivory : new T.Color(style.name === 'ragdoll' ? 0x746976 : style.ear)
+  const tip = style.name === 'orange' ? ivory : new T.Color(style.name === 'ragdoll' ? 0x65748d : style.ear)
   const base = new T.Color(style.torso)
   b.add(path, (x, y, z, i) => {
     const t = uv.getX(i)
@@ -441,7 +463,7 @@ function tail(object, fur, style) {
         .lerp(ivory, clamp((t - 0.84) * 32))
     return base.clone().lerp(tip, 0.42 + 0.58 * clamp(t * 1.63))
   })
-  const cap = b.oval(tip, 0, 0, 0, r * 0.99)
+  const cap = b.oval(tip, 0, 0, 0, r, r, r, 24)
   const o = b.finish()
   // Transport an orthonormal frame down the changing spine, keeping the
   // stripes attached to the same part of the tail throughout the curl.
@@ -535,7 +557,7 @@ export function makeCat(breed = 'orange') {
   const head = group(model, 0, 63.5, 6.8)
   head.scale.set(...style.faceScale)
   const animateFace = face(head, fur, shiny, glint, style)
-  const { paws, torso } = body(model, fur, style)
+  const { paws, torso, pads } = body(model, fur, style)
   const animateTail = tail(model, fur, style)
   const shadow = contactShadow(model)
 
@@ -566,11 +588,12 @@ export function makeCat(breed = 'orange') {
     animateTail(t, pet, sleep, play)
     paws.forEach((paw, i) => {
       const sign = i * 2 - 1
-      paw.position.set(sign * 10 - 12 * sleep, 30 - 10.5 * sleep, 8 + 2 * sleep)
-      paw.rotation.x = -0.55 * sleep - bound * (0.9 + sign * 0.12)
+      paw.position.set(sign * 10.25 - 12 * sleep, 30 - 11.7 * sleep, 8 - 1 * sleep)
+      paw.rotation.x = -0.62 * sleep - bound * (0.9 + sign * 0.12)
       paw.position.z += bound * 12
     })
     paws[0].rotation.x -= 0.83 * pet
+    pads.visible = paws[0].rotation.x < -0.24
     paws[1].rotation.x -= 0.27 * eat + play * (0.41 + 0.38 * bat)
     paws[1].rotation.z = play * (0.22 + 0.21 * bat)
     paws[1].position.z += play * 6

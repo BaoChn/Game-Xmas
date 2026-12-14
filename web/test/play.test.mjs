@@ -44,6 +44,7 @@ test('Three deliveries at both fast and slow frame rates award the same loot', (
     assert.deepEqual(game.rewards, [2])
     assert.deepEqual(run.stock, { gift: 15, stocking: 6, fish: 3 })
     assert.equal(game.bag.best, 585)
+    assert.equal(run.stars, 3)
     assert.equal(run.lives, 3)
     advance(run, 5)
     assert.equal(run.score, 585)
@@ -163,4 +164,57 @@ test('The cat leaves the sofa, bats a ball and falls asleep on the rug, then ret
   }
   assert.deepEqual([...states], ['play', 'sleep'])
   assert.deepEqual(cat.projected.slice(0, 2), [x, y])
+})
+
+test('Sleigh speed keeps rising through ring protection, independently of frame rate', () => {
+  const results = []
+  for (const dt of [1 / 120, 0.16]) {
+    const run = new FlightRun(host())
+    run.command('start')
+    let previousSpeed = run.speed
+    let previousDistance = 0
+    let previousRate = 0
+    let protectedOnce = false
+    assert.equal(previousSpeed, 22)
+    // The middle lane reaches the first ring, then the shield expires.
+    for (let i = 0; i < Math.round(5.6 / dt); i++) {
+      run.step(dt)
+      const rate = (run.distance - previousDistance) / dt
+      assert(rate > previousRate)
+      assert(run.speed > previousSpeed)
+      if (run.dash > 0) protectedOnce = true
+      previousSpeed = run.speed
+      previousDistance = run.distance
+      previousRate = rate
+    }
+    assert(protectedOnce)
+    assert.equal(run.dash, 0)
+    assert(run.speed > 35)
+    results.push(run.distance)
+  }
+  assert(Math.abs(results[0] - results[1]) < 0.001)
+})
+
+test('Flight rating rewards deliveries first, then an unhurt 500-point finish', () => {
+  const run = new FlightRun(host())
+  for (const [rings, lives, score, stars] of [
+    [0, 0, 110, 0],
+    [1, 0, 300, 1],
+    [2, 0, 575, 1],
+    [3, 1, 585, 2],
+    [3, 3, 495, 2],
+    [3, 3, 500, 3],
+  ]) {
+    Object.assign(run, { rings, lives, score })
+    assert.equal(run.stars, stars)
+  }
+})
+
+test('A long frame cannot make a just-started jump clear an immediate collision', () => {
+  const run = new FlightRun(host())
+  run.items = [{ lane: 0, kind: 'ice', at: 0.4 }]
+  run.command('jump')
+  run.step(0.16)
+  assert(run.jump > 0.27)
+  assert.equal(run.lives, 2)
 })

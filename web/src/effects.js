@@ -1,3 +1,6 @@
+import { drawLamps } from './lampFallback'
+import { drawLittleSnow } from './snowFallback'
+import { drawSnowTarget } from './snowTarget'
 import { drawVisit, drawHouseCat } from './visit'
 import { art } from './art'
 import { W, H, spriteBoxes, clamp } from './data'
@@ -144,6 +147,14 @@ export class Effects {
     const { scene, t, config, lit, magic, energy } = game
     c.globalCompositeOperation = 'lighter'
     if (scene === 'snow') {
+      drawLamps(c, game.lamps)
+      if (game.snowy) {
+        c.save()
+        c.globalCompositeOperation = 'source-over'
+        c.globalAlpha = 1
+        drawLittleSnow(c, 435, 828, 84, t, game.snowy, undefined, Math.min(1, game.wave / 1.2))
+        c.restore()
+      }
       if (magic > 0) lightTree(c, t, magic)
       c.globalCompositeOperation = 'source-over'
       const count = config.snow * [2.4, 4, 5.2][config.quality]
@@ -172,7 +183,7 @@ export class Effects {
       if (lit) candle(c, t, 1353, 639, 0.4)
       c.globalCompositeOperation = 'source-over'
       for (const o of game.decorations) this.item(o.i, o.x, o.y, o.size, o.rot)
-      drawHouseCat(c,game)
+      drawHouseCat(c, game)
       if (game.gift && !game.edit) {
         const { x, y, age } = game.gift
         shine(c, gold, x, y, 88, 0.5)
@@ -186,12 +197,15 @@ export class Effects {
   play(game) {
     const c = this.c
     c.clearRect(0, 0, W, H)
-    if (game.mini.id !== 'cat') return
+    if (game.mini.id === 'flight') return
     c.save()
     c.translate(game.left, game.top)
     c.scale(1 / game.scale, 1 / game.scale)
-    if (!game.objects.renderer) drawHouseCat(c,game)
-    drawVisit(c, game.mini, game.lastW, game.lastH, !game.objects.renderer)
+    if (game.mini.id === 'snowman') drawSnowTarget(c, game.mini)
+    else {
+      if (!game.objects.renderer) drawHouseCat(c, game)
+      drawVisit(c, game.mini, game.lastW, game.lastH, !game.objects.renderer)
+    }
     c.restore()
   }
   draw(game, dt) {

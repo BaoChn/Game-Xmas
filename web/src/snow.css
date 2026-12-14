@@ -1,0 +1,272 @@
+.snow-chat,
+.snow-step,
+.workshop {
+  position: absolute;
+  z-index: 4;
+}
+.snow-chat {
+  padding: 20px 24px;
+  bottom: calc(var(--foot) + 55px + env(safe-area-inset-bottom));
+  left: clamp(37vw, 59vh, 50vw);
+  width: min(435px, calc(100vw - 28px));
+  border-radius: 22px;
+  background-color: #3e1b0d;
+  color: #fff4dd;
+}
+.snow-chat .bye {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  width: 38px;
+  height: 38px;
+}
+.snow-chat p {
+  margin: 10px 0 15px;
+  font-size: 16px;
+  line-height: 1.7;
+  min-height: 3.4em;
+  animation: chat-in 0.22s ease-out;
+}
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.chat-heading,
+.chat-actions,
+.snow-step,
+.snow-controls,
+.workshop,
+.snow-options,
+.snow-options > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.chat-heading,
+.snow-step {
+  color: #ffe19f;
+  font: bold 19px var(--serif);
+}
+.chat-heading {
+  justify-content: flex-start;
+}
+.chat-actions {
+  justify-content: space-between;
+}
+.chat-actions button:first-child {
+  font-size: 14px;
+}
+.chat-actions .primary {
+  padding: 9px 14px;
+}
+.snow-step,
+.workshop {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.snow-step {
+  pointer-events: none;
+  border-radius: 25px;
+  top: calc(var(--edge) * 0.78 + env(safe-area-inset-top));
+  height: 44px;
+  font-size: 17px;
+  padding: 0 21px;
+}
+.snow-step span {
+  font-family: Georgia, serif;
+  font-size: 19px;
+  padding-left: 13px;
+  border-left: 1px solid #ffda9166;
+}
+.workshop {
+  pointer-events: none;
+  flex-direction: column;
+  bottom: calc(var(--foot) + env(safe-area-inset-bottom));
+  max-width: 98vw;
+}
+.workshop button {
+  pointer-events: auto;
+}
+.workshop .primary {
+  height: 44px;
+  padding: 8px 25px;
+  font-size: 16px;
+}
+.workshop p {
+  padding: 6px 23px;
+  color: #fff6dc;
+  background: linear-gradient(90deg, transparent, #132442b8 13% 87%, transparent);
+  text-shadow: 0 1px 4px #00132a;
+  font-weight: 600;
+}
+.snow-controls {
+  flex-direction: column;
+  gap: 7px;
+}
+.snow-controls [role='progressbar'] {
+  width: 130px;
+  height: 6px;
+  background: #172242a6;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #fff6;
+}
+.snow-controls i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ffc058, #ffefb3);
+}
+.snow-options {
+  pointer-events: auto;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 17px;
+}
+.snow-options > div {
+  gap: 0;
+  border-radius: 12px;
+}
+.snow-options > div.active {
+  background: #ffcf851c;
+}
+.snow-options button {
+  height: 46px;
+  min-width: 34px;
+}
+.snow-options button:nth-child(2) {
+  width: 70px;
+  flex-direction: column;
+  font-weight: 600;
+  gap: 1px;
+  font-size: 16px;
+}
+.snow-options small {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  color: #ffda93;
+}
+.snow-options svg {
+  width: 18px;
+  color: #ffcf77;
+}
+@media (max-width: 800px) and (min-height: 521px) {
+  .snow-step {
+    top: calc(68px + env(safe-area-inset-top));
+    font-size: 15px;
+    height: 37px;
+  }
+}
+@media (max-width: 895px) and (min-height: 521px), (max-aspect-ratio: 11/10) {
+  .snow-chat {
+    top: calc(81px + env(safe-area-inset-top));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 15px 19px;
+  }
+  .snow-chat p {
+    font-size: 15px;
+  }
+}
+@media (max-width: 620px) {
+  .workshop p {
+    font-size: 13px;
+    padding: 5px 15px;
+  }
+  .snow-options {
+    width: min(96vw, 400px);
+  }
+  .snow-options > div {
+    flex: 1;
+  }
+  .snow-options button {
+    min-width: 24px;
+    flex: 1;
+  }
+  .snow-options button:nth-child(2) {
+    min-width: 44px;
+    flex: 1.6;
+    font-size: 14px;
+    width: auto;
+  }
+  .workshop .primary {
+    height: 39px;
+    font-size: 15px;
+  }
+  .snow-options svg {
+    width: 15px;
+  }
+  main:has(.workshop) .inventory {
+    font-size: 0;
+    gap: 0;
+    width: 37px;
+    padding: 0;
+  }
+  main:has(.workshop) .inventory svg {
+    margin: 0;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .snow-step {
+    top: 12px;
+    height: 34px;
+    font-size: 14px;
+    padding: 0 13px;
+    left: 46%;
+  }
+  .snow-step span {
+    font-size: 15px;
+  }
+  .snow-chat {
+    top: 50%;
+    bottom: auto;
+    left: 68%;
+    width: min(365px, 60vw);
+    transform: translate(-50%, -50%);
+    padding: 12px 17px;
+  }
+  .snow-chat p {
+    font-size: 14px;
+    line-height: 1.48;
+    margin: 5px 0;
+    min-height: 0;
+  }
+  .workshop {
+    gap: 3px;
+  }
+  .workshop p {
+    font-size: 12px;
+    padding: 1px 10px;
+  }
+  .workshop .primary {
+    height: 33px;
+    font-size: 14px;
+    padding: 5px 12px;
+  }
+  .snow-controls {
+    gap: 3px;
+  }
+  .snow-options button {
+    height: 30px;
+    min-width: 22px;
+  }
+  .snow-options button:nth-child(2) {
+    width: 48px;
+    font-size: 13px;
+  }
+  .snow-options small {
+    display: none;
+  }
+  .snow-options {
+    padding: 2px 4px;
+  }
+  .customize {
+    flex-direction: row;
+    gap: 9px;
+  }
+}

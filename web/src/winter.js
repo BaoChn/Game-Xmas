@@ -1,3 +1,5 @@
+import { makeCompanion } from './snowScene'
+import { lightSpill } from './porch'
 import { moving } from './lighting'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -256,6 +258,8 @@ function evergreens(scene, rnd) {
 }
 
 function ground(scene, rnd) {
+  const snowSpill = lightSpill()
+  const warm = new T.Color('#ffce95')
   const g = new T.PlaneGeometry(3150, 2750, 236, 212)
   const p = g.attributes.position,
     colors = []
@@ -285,14 +289,26 @@ function ground(scene, rnd) {
       0.79 * d2(x, z, 1606, 208, 160, 654) +
       0.52 * d2(x, z, 245, 450, 110, 400)
     const pools =
-      0.58 * d2(x, z, 984, 231, 141, 160) +
       0.33 * d2(x, z, 697, 92, 123, 124) +
       0.33 * d2(x, z, 1318, 117, 148, 148) +
-      0.5 * d2(x, z, 447, 176, 162, 120) +
-      1.05 * d2(x, z, 686, 464, 107, 107) +
-      1.1 * d2(x, z, 1196, 482, 113, 113)
+      0.5 * d2(x, z, 447, 176, 162, 120)
     const color = new T.Color('#b2c9ed').multiplyScalar(ambient * clamp(1 - shadow, 0.11, 1))
-    color.lerp(new T.Color('#ffce95'), clamp(pools, 0, 1))
+    color.lerp(warm, clamp(pools, 0, 1))
+    const dr = warm.r - color.r,
+      dg = warm.g - color.g,
+      db = warm.b - color.b
+    const power = 0.58 * d2(x, z, 984, 231, 141, 160)
+    const side = clamp((x - 856) / 256, 0, 1)
+    snowSpill.add(
+      i,
+      dr,
+      dg,
+      db,
+      Math.min(1, 1.05 * d2(x, z, 686, 464, 107, 107)),
+      Math.min(1, 1.1 * d2(x, z, 1196, 482, 113, 113)),
+      power * (1 - side),
+      power * side,
+    )
     colors.push(color.r, color.g, color.b)
   }
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -314,6 +330,8 @@ function ground(scene, rnd) {
   scene.add(landscape)
   // Broad stepping stones sit just above the compressed snow.
   const stones = []
+  const pathSpill = lightSpill()
+  let offset = 0
   for (let i = 0; i < 11; i++) {
     const z = 267 + i * 55
     for (let j = -1; j <= 1; j++) {
@@ -331,14 +349,17 @@ function ground(scene, rnd) {
           1,
         )
         const color = new T.Color(0x556f9d).lerp(new T.Color(0xb1caf1), frost)
-        const warm = 0.75 * exp(-((i / 3) ** 2)) + 0.26 * exp(-(((i - 4) / 3) ** 2))
-        color.lerp(new T.Color(0xefbc87), warm * 0.8)
+        const strength = 0.6 * exp(-((i / 3) ** 2)) + 0.21 * exp(-(((i - 4) / 3) ** 2))
+        const side = clamp((path(z) + j * 68 + u - 845) / 260, 0, 1)
+        const shift = new T.Color(0xefbc87).sub(color)
+        pathSpill.add(offset + k, shift.r, shift.g, shift.b, strength * (1 - side), strength * side)
         pigments.push(color.r, color.g, color.b)
       }
       tile.setAttribute('color', new T.Float32BufferAttribute(pigments, 3))
       tile.rotateX((rnd() - 0.5) * 0.08)
       tile.translate(path(z) + j * 68 + rnd() * 6, -708 + rnd() * 2, z + rnd() * 6)
       stones.push(tile)
+      offset += attr.count
     }
   }
   const paving = mergeGeometries(stones)
@@ -347,11 +368,16 @@ function ground(scene, rnd) {
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, map: texture }),
   )
   scene.add(stonesMesh)
+  const snow = snowSpill.bind(g.attributes.color)
+  const pathLights = pathSpill.bind(paving.attributes.color)
+  return (left, right, leftWall, rightWall) => {
+    snow(left, right, leftWall, rightWall)
+    pathLights(leftWall, rightWall)
+  }
 }
 
 function lanterns(scene) {
   const brass = new T.MeshStandardMaterial({ color: 0x5c3923, metalness: 0.45, roughness: 0.39 })
-  const flame = new T.MeshBasicMaterial({ color: 0xfff9c3 })
   const cap = new T.MeshStandardMaterial({ color: 0xe2eeff })
   const halo = mappedSurface(128, 128, (c) => {
     const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -362,15 +388,21 @@ function lanterns(scene) {
     c.fillRect(0, 0, 128, 128)
   })
   const lights = []
-  const groups = new Map([
-    [brass, []],
-    [flame, []],
-    [cap, []],
-  ])
+  const anchors = {}
   for (const [x, z] of [
     [686, 464],
     [1196, 482],
   ]) {
+    const name = x < 990 ? 'leftLamp' : 'rightLamp'
+    const holder = new T.Group()
+    holder.userData.action = name
+    scene.add(holder)
+    const flame = new T.MeshBasicMaterial({ color: 0xfff9c3 })
+    const groups = new Map([
+      [brass, []],
+      [flame, []],
+      [cap, []],
+    ])
     function lathe(y, top, bottom, h, mat = brass) {
       const g = new T.CylinderGeometry(top, bottom, h, 8)
       g.translate(x, -704 + y, z)
@@ -393,11 +425,17 @@ function lanterns(scene) {
     )
     light.position.set(x, -627, z + 24)
     light.scale.set(143, 150, 1)
-    lights.push(light)
-    scene.add(light)
+    light.raycast = () => {}
+    moving(light)
+    holder.add(light)
+    const anchor = new T.Object3D()
+    anchor.position.set(x, -628, z)
+    holder.add(anchor)
+    anchors[name] = anchor
+    groups.forEach((geos, m) => holder.add(new T.Mesh(mergeGeometries(geos), m)))
+    lights.push({ name, light, flame })
   }
-  groups.forEach((geos, m) => scene.add(new T.Mesh(mergeGeometries(geos), m)))
-  return lights
+  return { lights, anchors }
 }
 
 function snowflakes(scene, rnd) {
@@ -450,10 +488,11 @@ export function makeWinter(scene) {
   sky(scene, rnd)
   peaks(scene, rnd)
   evergreens(scene, randomStream(632))
-  ground(scene, rnd)
-  const lights = lanterns(scene)
+  const updateGround = ground(scene, rnd)
+  const posts = lanterns(scene)
   const snow = snowflakes(scene, rnd)
   const cabin = makeChalet(scene)
+  const little = makeCompanion(scene)
   const man = makeSnowman()
   man.object.position.set(437, -698, 565)
   man.object.rotation.y = 0.6
@@ -469,12 +508,27 @@ export function makeWinter(scene) {
   fir.object.add(pine)
   scene.add(man.object, fir.object)
   moving(man.object)
-  lights.forEach(moving)
+  let mask = -1
+  function switchLights({ leftLamp = true, rightLamp = true, leftWall = true, rightWall = true } = {}) {
+    const next = +leftLamp | (rightLamp << 1) | (leftWall << 2) | (rightWall << 3)
+    if (mask === next) return
+    if (mask === -1 || (mask ^ next) & 12) cabin.switchWalls(leftWall, rightWall)
+    for (const { name, light, flame } of posts.lights) {
+      light.visible = name === 'leftLamp' ? leftLamp : rightLamp
+      flame.color.setHex(light.visible ? 0xfff9c3 : 0x2b405d)
+    }
+    updateGround(leftLamp, rightLamp, leftWall, rightWall)
+    mask = next
+  }
+  switchLights()
   return {
-    anchors: { ...cabin.anchors, man: face, pine },
+    anchors: { ...cabin.anchors, ...posts.anchors, man: face, little: little.anchor, pine },
+    revision: () => mask,
     update(game) {
-      lights.forEach((light, i) => (light.material.opacity = 0.91 + 0.09 * sin(game.t * 4.7 + i)))
+      switchLights(game.lamps)
+      posts.lights.forEach(({ light }, i) => (light.material.opacity = 0.91 + 0.09 * sin(game.t * 4.7 + i)))
       man.update(game)
+      little.update(game)
       cabin.update(game)
       fir.update(game)
       snow(game)

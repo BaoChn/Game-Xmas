@@ -64,6 +64,15 @@ export class FlightRun {
   get nextLane() {
     return this.items.find((item) => item.kind === 'ring' && item.at > this.distance)?.lane
   }
+  // Only time in flight counts. Passing a ring gives brief protection, but
+  // the continuous acceleration never depends on the shield's countdown.
+  get speed() {
+    return 56 - 34 * Math.exp(-(this.time - this.readyTime) / 11)
+  }
+  get stars() {
+    if (this.rings < 3) return this.rings ? 1 : 0
+    return this.lives === 3 && this.score >= 500 ? 3 : 2
+  }
   say(text, duration = 1.15) {
     this.feedback = text
     this.until = this.time + duration
@@ -150,7 +159,16 @@ export class FlightRun {
       this.time += dt
       return
     }
-    if (this.phase !== 'running') return
+    // Evaluate both the jump arc and steering at high frequency. Even near
+    // top speed the distance between samples stays below half a world unit.
+    while (dt > 0 && this.phase === 'running') {
+      const h = Math.min(dt, 1 / 120)
+      this.advance(h)
+      dt -= h
+    }
+  }
+  advance(dt) {
+    const previousSpeed = this.speed
     this.time += dt
     if (this.feedback && this.time >= this.until) {
       this.feedback = ''
@@ -164,7 +182,7 @@ export class FlightRun {
       this.jump = Math.sin((Math.PI * this.jumpTime) / 0.98)
     }
     const previous = this.distance
-    this.distance += dt * (Math.min(36, 22 + (this.time - this.readyTime) * 1.1) + this.dash * 4)
+    this.distance += dt * (previousSpeed + this.speed) * 0.5
     const oldLane = this.lane
     this.lane += clamp(this.target - this.lane, -dt * 4.8, dt * 4.8)
     this.bank += (clamp((this.target - this.lane) * 1.9, -1, 1) - this.bank) * (1 - Math.exp(-dt * 10))

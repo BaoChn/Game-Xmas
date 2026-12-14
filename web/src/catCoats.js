@@ -1,43 +1,45 @@
 import { Color } from 'three'
 
-const { abs, cos, exp, sin } = Math
+const { abs, cos, exp } = Math
 const clamp = (x) => Math.min(1, Math.max(0, x))
 const gaussian = (x, w) => exp(-(x * x) / (w * w))
-const cream = new Color(0xf4dbb7)
+const cream = new Color(0xffe2bb)
 const milk = new Color(0xfff9ee)
-const cocoa = new Color(0x543335)
-const smoke = new Color(0x706d80)
-const lilac = new Color(0xada9bf)
+const cocoa = new Color(0x824934)
+const muzzle = new Color(0x56302a)
+const smoke = new Color(0x5c6884)
+const lilac = new Color(0xa5b2cc)
 
 // Coordinates here are local to the skull, before scaling to a breed's proportions.
 function sealPoint(x, y, z) {
   const a = abs(x)
-  const cheek = gaussian(a - 13, 11) * gaussian(y + 1, 9)
-  const border = y + 0.016 * x * x - 5 * cheek
-  const front = clamp((z - 4) * 0.097)
-  const mask = front * clamp((22 - border) * 0.075) * clamp((31 - a) * 0.152) * clamp((y + 26) * 0.123)
-  const c = cream.clone().lerp(cocoa, 1 - (1 - mask) ** 2)
-  c.multiplyScalar(1 + 0.13 * gaussian(y - 21, 9) - 0.27 * cheek * front)
-  c.r = Math.min(1, c.r)
-  return c
+  const front = clamp((z - 1) * 0.17)
+  // A broad seal point, scalloped between the eyes at the brow.
+  const lobe = ((a - 12) / 17.5) ** 2 + ((y + 1.1) / 16.7) ** 2
+  const chin = (x / 19) ** 2 + ((y + 10.5) / 14.5) ** 2
+  const mask = front * clamp((1.19 - Math.min(lobe, chin)) * 3.6)
+  const c = cream.clone().lerp(cocoa, mask)
+  const mouth = (x / 11.6) ** 2 + ((y + 9) / 8.7) ** 2
+  return c.lerp(muzzle, clamp((1.16 - mouth) * 2.5) * mask)
 }
 
 function bicolor(x, y, z) {
   const a = abs(x)
-  const near = clamp((z + 6) * 0.1)
-  const blaze = 16 - 1.49 * a + 0.012 * a * a
-  const whiskers = -10 + 0.072 * a + 1.25 * sin(a * 0.39)
-  const white = clamp((Math.max(blaze, whiskers) - y) * 0.53)
-  const c = smoke.clone().lerp(lilac, 0.64 * gaussian(y - 19, 11))
-  c.lerp(milk, white * near)
-  return c.multiplyScalar(1 - 0.26 * gaussian(a - 14, 9) * gaussian(y, 7) * near)
+  const near = clamp((z + 9) * 0.13)
+  const blaze = 17 - 1.62 * a + 0.014 * a * a - 1.1 * gaussian(a - 7, 4)
+  const white = clamp((Math.max(blaze, -10.3 + 0.075 * a) - y) * 0.9)
+  const c = smoke.clone().lerp(lilac, 0.48 * gaussian(y - 21, 14))
+  return c.lerp(milk, white * near)
 }
 
 function curls(x, y, z) {
   const a = abs(x)
-  const wave = cos(0.96 * y + 0.17 * x + 0.92 * sin(0.78 * x) + 0.8 * cos(z))
-  const c = lilac.clone().lerp(smoke, clamp(0.24 + 0.22 * wave + 0.38 * gaussian(y - 16, 6)))
-  c.lerp(milk, clamp((z - 11) * 0.15) * clamp((-y - 6 - 0.28 * a + 0.8 * wave) * 0.14))
+  const c = lilac.clone().lerp(smoke, 0.35)
+  const forehead = clamp((y - 14 - 0.2 * a - 1.3 * cos(0.56 * x)) * 0.74)
+  const side = clamp((a - 23) * 0.18) * gaussian(y - 3 - 0.03 * (a - 29) ** 2, 2.4)
+  c.lerp(smoke, 0.55 * Math.max(forehead, side))
+  const chin = -10 + 7 * gaussian(x, 10) + 0.084 * a
+  c.lerp(milk, clamp((z - 2) * 0.17) * clamp((chin - y) * 0.75))
   return c
 }
 
@@ -45,20 +47,18 @@ function curls(x, y, z) {
 // mittens and the profile of the tail are specific to each coat.
 const orange = {
   name: 'orange',
-  torso: 0xffab58,
+  torso: 0xffaa4e,
   bib: 0xfff4db,
-  muzzle: 0xfff4db,
   paw: 0xfff4db,
-  ear: 0xffab58,
+  ear: 0xffaa4e,
   inner: 0xff9d89,
   rim: 0xfff4db,
-  nose: 0xc95f59,
+  nose: 0xdc665e,
   iris: 0x54c9aa,
   irisDeep: 0x103e45,
-  brow: 0x6f2e1c,
   faceScale: [1, 1, 1],
   bodyWidth: 1,
-  earSize: [13, 29],
+  earSize: [12.8, 29],
   earAngle: 0.12,
   eyeSize: [1, 1],
   tilt: 0,
@@ -70,68 +70,62 @@ const coats = {
     ...orange,
     name: 'siamese',
     pattern: sealPoint,
-    torso: 0xf6d7b1,
+    torso: 0xffe2bb,
     bib: 0xffefd9,
-    muzzle: 0x8d6256,
-    paw: 0x492d30,
-    ear: 0x482932,
+    paw: 0x5e3833,
+    ear: 0x5c3532,
     inner: 0xb46e76,
     rim: 0x784b4c,
-    nose: 0x301923,
-    iris: 0x57dbff,
-    irisDeep: 0x1359c9,
-    brow: 0x311922,
-    faceScale: [0.942, 0.936, 1],
-    bodyWidth: 0.82,
-    earSize: [12.5, 33.5],
+    nose: 0xbb6863,
+    iris: 0x56dfff,
+    irisDeep: 0x1172d5,
+    faceScale: [0.97, 0.99, 1],
+    bodyWidth: 0.94,
+    earSize: [12.4, 30.5],
     earAngle: 0.045,
-    eyeSize: [1.1, 0.966],
-    tilt: 0.145,
-    tailSize: 5.33,
+    eyeSize: [1.075, 1.055],
+    tilt: 0.05,
+    tailSize: 6.8,
   },
   ragdoll: {
     ...orange,
     name: 'ragdoll',
     pattern: bicolor,
-    torso: 0xdad9dd,
+    torso: 0xb4bfd6,
     bib: 0xfff9ef,
     paw: 0xfffaf1,
-    muzzle: 0xfffbf2,
-    ear: 0x6b6476,
+    ear: 0x59627d,
     rim: 0xe0d9db,
     inner: 0xe69b9f,
     iris: 0x78d8ff,
     irisDeep: 0x173fab,
-    brow: 0x47343d,
-    faceScale: [1.055, 1, 1],
-    bodyWidth: 1.13,
-    earSize: [14, 28],
+    faceScale: [1.04, 1.01, 1],
+    bodyWidth: 1.065,
+    earSize: [13.1, 28],
     earAngle: 0.092,
     eyeSize: [1.03, 1.04],
-    tilt: 0.07,
+    tilt: 0.035,
     tailSize: 10.4,
   },
   devon: {
     ...orange,
     name: 'devon',
     pattern: curls,
-    torso: 0xafa8be,
-    bib: 0xe5dfdc,
-    muzzle: 0xeee2dc,
-    paw: 0xe4dbda,
-    ear: 0x8d829b,
+    torso: 0x8f99b2,
+    bib: 0xf5f1e8,
+    paw: 0xf0ece3,
+    ear: 0x74809d,
     rim: 0xd8c8d2,
     inner: 0xe99894,
-    iris: 0xe8f565,
+    iris: 0xc1e879,
     irisDeep: 0x2f8452,
-    brow: 0x4c3943,
-    faceScale: [0.917, 0.92, 1],
-    bodyWidth: 0.8,
-    earSize: [17.6, 39],
-    earAngle: 0.365,
-    eyeSize: [1.16, 1.1],
-    tilt: 0.14,
-    tailSize: 4.65,
+    faceScale: [0.967, 0.953, 1],
+    bodyWidth: 0.93,
+    earSize: [16, 38],
+    earAngle: 0.29,
+    eyeSize: [1.09, 1.06],
+    tilt: 0.06,
+    tailSize: 5.65,
   },
 }
 

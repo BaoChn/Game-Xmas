@@ -54,9 +54,10 @@ try {
     }
     const engine = new Objects(document.body)
     if (!engine.renderer) throw new Error('WebGL 2 is required to render the model previews')
-    window.render = (id, thumbnail) => {
+    function frame(id, thumbnail, lamps) {
       const game = {
         scene: id,
+        lamps,
         t: 0.77,
         config: { ...defaults, quality: 2, snow: 0 },
         sleigh: { active: false },
@@ -89,18 +90,62 @@ try {
       // Canvas draws an animated globe over the empty table in compatibility mode.
       if (id === 'globe') engine.active.anchors.spin.parent.visible = thumbnail
       engine.draw(game, '')
-      return engine.canvas.toDataURL('image/webp', 0.94).split(',')[1]
+      return engine.canvas
+    }
+    const encode = (canvas) => canvas.toDataURL('image/webp', 0.94).split(',')[1]
+    window.render = (id, thumbnail) => encode(frame(id, thumbnail))
+    window.renderLamps = () => {
+      // The snow background is lit. Capture only the pixels changed by each switch.
+      // Both wall lights reach the steps, so a separate row handles both being off.
+      const states = [
+        { leftLamp: false, rightLamp: false },
+        { leftWall: false },
+        { rightWall: false },
+        { leftWall: false, rightWall: false },
+      ]
+      const source = frame('snow', false)
+      const { width, height } = source
+      const top = Math.floor(height / 3)
+      const rows = height - top
+      const scratch = document.createElement('canvas')
+      scratch.width = width
+      scratch.height = rows
+      const ctx = scratch.getContext('2d', { willReadFrequently: true })
+      function capture(canvas) {
+        ctx.drawImage(canvas, 0, -top)
+        return ctx.getImageData(0, 0, width, rows)
+      }
+      const lit = capture(source).data
+      const sheet = document.createElement('canvas')
+      sheet.width = width
+      sheet.height = rows * states.length
+      const out = sheet.getContext('2d')
+      states.forEach((lamps, row) => {
+        const image = capture(frame('snow', false, lamps))
+        const p = image.data
+        for (let i = 0; i < p.length; i += 4) {
+          const delta = Math.max(
+            Math.abs(lit[i] - p[i]),
+            Math.abs(lit[i + 1] - p[i + 1]),
+            Math.abs(lit[i + 2] - p[i + 2]),
+          )
+          // Feather small lighting differences at the edges of each pool.
+          p[i + 3] = (delta - 2) * 32
+        }
+        out.putImageData(image, 0, row * rows)
+      })
+      return encode(sheet)
     }
   })
-  for (const name of ['cats', 'room', 'globe', 'miniature', 'cat', 'snow']) {
+  for (const name of ['cats', 'room', 'globe', 'miniature', 'cat', 'snow', 'lamps']) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue
     const image = await page.evaluate(
-      (name) =>
-        name === 'cats'
-          ? window.renderCats()
-          : name === 'miniature'
-            ? window.render('globe', true)
-            : window.render(name, false),
+      (name) => {
+        if (name === 'cats') return window.renderCats()
+        if (name === 'lamps') return window.renderLamps()
+        if (name === 'miniature') return window.render('globe', true)
+        return window.render(name, false)
+      },
       name,
     )
     const data = Buffer.from(image, 'base64')

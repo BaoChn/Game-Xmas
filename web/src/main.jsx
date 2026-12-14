@@ -3,6 +3,7 @@ import React, { useRef, useState, useLayoutEffect, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Camera,
+  LampWallDown,
   Check,
   ChevronDown,
   ChevronRight,
@@ -28,6 +29,8 @@ import { Adventure } from './adventure'
 import { ChristmasAudio } from './audio'
 import { defaults, read, save, scenes, items, clamp } from './data'
 import { Popup, Slider, Icon } from './panels'
+import { lanterns, snowySpot } from './snowPlay'
+import { SnowHUD, SnowChat } from './SnowHUD'
 import { Unbox } from './Unbox'
 import { PlayHUD } from './PlayHUD'
 import './style.css'
@@ -36,6 +39,7 @@ import './play.css'
 const actionName = {
   door: '进入小屋',
   man: '问候雪人',
+  little: '和小雪说话',
   cat: '陪猫咪玩',
   pine: '点亮树灯',
   glass: '查看水晶球',
@@ -51,6 +55,8 @@ const markers = {
     ['door', 991, 588, true],
     ['man', 207, 658],
     ['pine', 401, 479],
+    ...Object.entries(lanterns).map(([id, [x, y]]) => [id, x, y]),
+    ['little', ...snowySpot],
   ],
   room: [
     ['glass', 1119, 663, true],
@@ -68,11 +74,20 @@ const markers = {
 
 function SceneMarks({ g, state }) {
   const { scene, edit, mini, lit, hasGift } = state
-  if (edit || mini) return null
+  if (edit || mini || state.chat) return null
   return markers[scene].map(([id, x, y, primary]) => {
-    const label = lit && id === 'flame' ? '吹灭蜡烛' : hasGift && id === 'fire' ? '拾取礼物' : actionName[id]
-    const Symbol =
-      id === 'cat'
+    if (id === 'little' && !state.snowy) return null
+    const lamp = lanterns[id]
+    const label = lamp
+      ? (state.lamps?.[id] === false ? '点亮' : '熄灭') + lamp[2]
+      : lit && id === 'flame'
+        ? '吹灭蜡烛'
+        : hasGift && id === 'fire'
+          ? '拾取礼物'
+          : actionName[id]
+    const Symbol = lamp
+      ? LampWallDown
+      : id === 'cat'
         ? PawPrint
         : id === 'door'
           ? DoorOpen
@@ -209,7 +224,7 @@ function App() {
     audio = useRef(),
     timer = useRef(),
     actions = useRef()
-  const { scene, mini, edit, zoom, bag } = state
+  const { scene, mini, edit, zoom, bag, chat } = state
   const mode = mini || edit
   const sound = (name) => audio.current?.play(name)
   function notice(message, reward) {
@@ -284,6 +299,7 @@ function App() {
   function back() {
     if (popup) open(null)
     else if (menu) setMenu(false)
+    else if (chat) g.current.closeChat()
     else if (mode) g.current.leaveMode()
     else if (zoom > 0) g.current.setZoom(0)
     else if (scene !== 'snow') travel(scene === 'room' ? 'snow' : 'room')
@@ -326,6 +342,11 @@ function App() {
     )
       return
     if (k.startsWith('Arrow') && e.target.type === 'range' && e.target.matches(':focus-visible')) return
+    if (chat && ['Enter', 'Space', 'KeyE'].includes(k)) {
+      e.preventDefault()
+      if (!e.repeat) game.enter('snowman', chat === 'little')
+      return
+    }
     if (mini) {
       const flight = mini === 'flight'
       const action = {
@@ -382,6 +403,9 @@ function App() {
       case 'KeyC':
         if (!mode && scene === 'room') game.action('cat')
         break
+      case 'KeyN':
+        if (!mode && scene === 'snow') game.action('man')
+        break
       case 'KeyF':
         if (!mode && scene === 'snow') game.action('sleigh')
         break
@@ -426,7 +450,7 @@ function App() {
     if (game.objects.renderer) loaded(true)
     for (const id of game.objects.renderer
       ? ['items', 'hud']
-      : ['snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat']) {
+      : ['snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat', 'lamps']) {
       const img = new Image()
       if (id === 'snow' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
       img.src = art[id]
@@ -506,7 +530,7 @@ function App() {
       {mini ? (
         <button className="back wood exit-game" onClick={back}>
           <ArrowLeft size={17} />
-          {mini === 'cat' ? '返回客厅' : '退出飞行'}
+          {mini === 'cat' ? '返回客厅' : mini === 'snowman' ? '返回庭院' : '退出飞行'}
         </button>
       ) : (
         <PlaceMenu
@@ -533,7 +557,11 @@ function App() {
             </button>
           )
         ))}
-      {mini ? (
+      {chat ? (
+        <SnowChat key={chat} game={g.current} />
+      ) : mini === 'snowman' ? (
+        <SnowHUD game={g.current} />
+      ) : mini ? (
         <PlayHUD game={g.current} />
       ) : edit ? (
         <Editor game={g.current} count={state.count} />
@@ -578,7 +606,7 @@ function App() {
           背包
         </button>
       )}
-      {toast && (
+      {toast && !chat && (
         <output className="toast" key={toast.message}>
           {toast.reward ? <Icon i={toast.reward} /> : <Sparkles size={18} />}
           {toast.message}

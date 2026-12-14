@@ -1,3 +1,4 @@
+import { lightSpill } from './porch'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -127,17 +128,23 @@ export function makeChalet(scene) {
   const batches = new Map()
   let target = cabin
 
-  // Static bounce lighting, evaluated on the geometry once. The lamps and
-  // windows retain their pools of warm light even with shadow maps disabled.
+  // Window light is permanent. The two lanterns add independent warm highlights.
+  const lamps = []
+  const wallSpill = []
   const lightSources = []
-  const warm = (x, y, z, r, power) => lightSources.push({ x, y, z, r, power })
-  for (const x of [872, 1108]) warm(x, -528, 67, 170, 1.66)
+  const warm = (x, y, z, r, power, type) => lightSources.push({ x, y, z, r, power, type })
+  warm(872, -528, 67, 170, 1.66, 'left')
+  warm(1108, -528, 67, 170, 1.66, 'right')
+  warm(990, -588, 125, 231, 0.67, 'stairs')
+  warm(981, -579, 206, 204, 0.62, 'stairs')
   for (const x of [666, 1364]) warm(x, -538, -18, 205, 1.05)
   warm(990, -322, 47, 186, 0.94)
   warm(673, -311, -92, 116, 0.85)
-  warm(990, -588, 125, 231, 0.67)
-  warm(981, -579, 206, 204, 0.62)
   function piece(g, color, kind = 'plain', unlit = false) {
+    const key = kind + (target.userData.action || '')
+    if (!batches.has(key)) batches.set(key, { list: [], kind, target, spill: lightSpill(), count: 0 })
+    const batch = batches.get(key)
+    if (g.index) g = g.toNonIndexed()
     const base = new T.Color(color)
     const { position: p, normal: n } = g.attributes
     const rgb = new Float32Array(p.count * 3)
@@ -153,7 +160,9 @@ export function makeChalet(scene) {
         ny = n.getY(i),
         nz = n.getZ(i)
       const moon = Math.max(0, -0.42 * nx + 0.74 * ny + 0.5 * nz)
-      let amber = 0
+      let amber = 0,
+        left = 0,
+        right = 0
       for (const l of lightSources) {
         const dx = l.x - x,
           dy = l.y - y,
@@ -161,7 +170,14 @@ export function makeChalet(scene) {
         const q = (dx * dx + dy * dy + dz * dz) / (l.r * l.r)
         if (q >= 1) continue
         const factor = Math.max(0, (dx * nx + dy * ny + dz * nz) / (Math.sqrt(q) * l.r + 1))
-        amber += l.power * (1 - q) ** 2 * (0.41 + factor)
+        const bounce = l.power * (1 - q) ** 2 * (0.41 + factor)
+        if (l.type === 'left') left += bounce
+        else if (l.type === 'right') right += bounce
+        else if (l.type === 'stairs') {
+          const fraction = T.MathUtils.clamp((x - 872) / 236, 0, 1)
+          left += (1 - fraction) * bounce
+          right += fraction * bounce
+        } else amber += bounce
       }
       const a = color === ice ? 0.05 : 0.185
       // Dim the snow in the shadow of the dormer and chimney.
@@ -177,14 +193,23 @@ export function makeChalet(scene) {
         }
         shade += Math.max(0, 1 - shade) * Math.max(0, (z + 37) / 64)
       }
+      if (left || right) {
+        batch.spill.add(
+          batch.count + i,
+          base.r * shade * 1.32,
+          base.g * shade * 0.6,
+          base.b * shade * 0.185,
+          left,
+          right,
+        )
+      }
       rgb[3 * i] = base.r * shade * (a + 0.39 * moon + amber * 1.32)
       rgb[3 * i + 1] = base.g * shade * (0.13 + 0.53 * moon + amber * 0.6)
       rgb[3 * i + 2] = base.b * shade * (0.27 + 0.84 * moon + amber * 0.185)
     }
     g.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    const key = kind + (target === entrance ? 'Door' : '')
-    if (!batches.has(key)) batches.set(key, { list: [], kind, target })
-    batches.get(key).list.push(g.index ? g.toNonIndexed() : g)
+    batch.list.push(g)
+    batch.count += p.count
   }
   function box(c, x, y, z, w, h, d, angle = 0, kind = 'timber', bevel = 0, tilt = 0) {
     const b = bevel
@@ -454,19 +479,23 @@ export function makeChalet(scene) {
   box(0x593121, 940, -576, 42, 9, 37, 5)
   oval(gold, 940, -572, 49, 6)
   for (const x of [872, 1108]) {
+    const name = x < 990 ? 'leftWall' : 'rightWall'
+    target = new T.Group()
+    target.userData.action = name
+    cabin.add(target)
+    anchors[name] = anchor(x, -524, 65)
+    const glass = new T.Mesh(new T.CylinderGeometry(19, 14, 27, 4).rotateY(PI / 4), new T.MeshBasicMaterial())
+    glass.position.set(x, -524, 65)
+    target.add(glass)
+    lamps.push({ name, target, glass })
     box(bark, x, -510, 41, 10, 8, 58)
     box(bark, x, -536, 65, 29, 6, 29)
     piece(new T.CylinderGeometry(4, 22, 15, 4).rotateY(PI / 4).translate(x, -506, 65), 0x714026)
-    piece(
-      new T.CylinderGeometry(19, 14, 27, 4).rotateY(PI / 4).translate(x, -524, 65),
-      0xffe995,
-      'plain',
-      true,
-    )
     for (const s of [-1, 1]) box(bark, x + s * 11, -524, 77, 2, 28, 2, -s * 0.124)
     glow(x, -523, 82, 152, 161)
     glow(x, -523, 84, 62, 77)
   }
+  target = entrance
   // Fir wreath, berry clusters, and a ribbon.
   for (let i = 0; i < 40; i++) {
     const a = (i * TAU) / 40,
@@ -481,8 +510,9 @@ export function makeChalet(scene) {
   }
   oval(gold, 990, -481, 67, 5)
 
-  for (const { target, kind, list } of batches.values()) {
+  for (const { target, kind, list, spill } of batches.values()) {
     const mesh = new T.Mesh(mergeGeometries(list), materials[kind])
+    wallSpill.push(spill.bind(mesh.geometry.attributes.color))
     if (kind === 'halo') {
       mesh.raycast = () => {}
       mesh.renderOrder = 1
@@ -491,7 +521,18 @@ export function makeChalet(scene) {
     list.forEach((g) => g.dispose())
   }
   batches.clear()
+  function switchWalls(left, right) {
+    for (const patch of wallSpill) patch(left, right)
+    for (const light of lamps) {
+      const lit = light.name === 'leftWall' ? left : right
+      light.glass.material.color.setHex(lit ? 0xffe995 : 0x334668)
+      for (const part of light.target.children) {
+        if (part.material === materials.halo) part.visible = lit
+      }
+    }
+  }
   return {
+    switchWalls,
     anchors,
     update(game) {
       materials.halo.opacity = 0.92 + 0.046 * sin(game.t * 2.5) + 0.035 * sin(game.t * 5.1)

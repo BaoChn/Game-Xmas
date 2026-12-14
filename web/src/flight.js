@@ -521,11 +521,11 @@ export function makeFlight(scene) {
       // carries through launch, leaving collision positions in game units.
       const travel = distance + 12 * readyTime
       const cruising = T.MathUtils.smoothstep(distance, 0, 14)
-      const pace = cruising * (0.42 + 0.58 * min(1, distance / 320)) + dash * 0.4
+      const pace = cruising * (0.25 + ((run.speed - 22) / 34) * 1.25)
       const turn = abs(bank) < 0.012 ? 0 : bank
       const portrait = max(0, min(1, (1.1 - aspect) * 1.6))
       camera.aspect = aspect
-      camera.fov = 47 + portrait * 11.5 + pace * 2.4 + dash * 4
+      camera.fov = 47 + portrait * 11.5 + pace * 4.2
       camera.position.set(lane * 1.45, 8.75 + portrait * 2 + jump * 0.7, 24.66 + portrait * 4.7)
       camera.rotation.set(-0.245 + portrait * 0.041, 0, -turn * 0.022)
       camera.updateProjectionMatrix()
