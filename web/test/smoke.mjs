@@ -21,7 +21,7 @@ async function exercise(page, url) {
   })
 
   // Test the complete local fallback without contacting the deployment CDN.
-  await page.route('https://cdn.a-b.cc/Web/app/**', (route) => route.abort())
+  await page.route('http://cdn.baow.cn/app/xmas/**', (route) => route.abort())
   await page.goto(url)
   await page.locator('main.ready').waitFor()
   await count(0)

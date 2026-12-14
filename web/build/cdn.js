@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto'
 import { copyFile, mkdir, readdir, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-const endpoint = 'https://cdn.a-b.cc/Web/app/'
+const endpoint = 'http://cdn.baow.cn/app/xmas/'
 
 // Embedded in index.html. Keep this function independent of build-time imports.
 async function start(base, files) {

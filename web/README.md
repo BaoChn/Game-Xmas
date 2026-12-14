@@ -24,10 +24,12 @@ npm run dev
 
 请使用同一次构建生成的两份文件。每次执行 `npm run build`，JavaScript 和 WebP 文件名都会换用一组新的 12 位随机英文字母后缀。部署包内的 `index.html` 记录了对应的文件名和 SHA-384 摘要。
 
-1. 把 `dist-cdn/`（发布包 `Game-Xmas-cdn.zip`）里的所有文件直接放在 `https://cdn.a-b.cc/Web/app/` 下，例如 `https://cdn.a-b.cc/Web/app/snow-AbCdEfGhIjKl.webp`。URL 区分大小写，无需再套 `assets/` 目录。
+1. 把 `dist-cdn/`（发布包 `Game-Xmas-cdn.zip`）里的所有文件直接放在 `http://cdn.baow.cn/app/xmas/` 下，例如 `http://cdn.baow.cn/app/xmas/snow-AbCdEfGhIjKl.webp`。URL 区分大小写，无需再套 `assets/` 目录。
 2. 在 CDN 上允许站点跨域 GET，公共静态资源可返回 `Access-Control-Allow-Origin: *`。保留原始文件内容，关闭自动压缩图片或改写脚本的功能。传输层可开启 Brotli 或 gzip。建议对带版本的资源使用长期缓存。
 3. 将 `dist/`（发布包 `Game-Xmas-web.zip`）的 `index.html` 和完整 `assets/` 目录部署到静态站点，支持子目录。入口页宜使用 `Cache-Control: no-cache`。保留站点的全部资源，便于 CDN 异常时正常运行。
 4. 站点本地提供入口和 CSS。大文件会先并行请求 CDN，通过完整性校验后在页面内使用。遇到 HTTP 错误、跨域限制、校验失败或 3.5 秒超时，才使用对应的本地文件。自定义内容安全策略需允许入口内联脚本、CDN 连接及脚本和图片的 `blob:` 地址。
+
+当前 CDN 使用 HTTP。若游戏站点使用 HTTPS，浏览器通常会拦截这些混合内容请求，游戏会改用站点内的资源。
 
 完全离线使用时，直接打开 `offline/index.html`（发布文件 `Game-Xmas.html`）。此版本把资源嵌入一个 HTML 文件，开发模式和离线版均不会请求 CDN。
 

@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
-const base = 'https://winter.invalid/subdirectory/'
-const endpoint = 'https://cdn.a-b.cc/Web/app/'
+const endpoint = 'http://cdn.baow.cn/app/xmas/'
 const dist = new URL('../dist/', import.meta.url)
 const cdn = new URL('../dist-cdn/', import.meta.url)
 const files = await readdir(cdn)
@@ -21,7 +20,10 @@ const browser = await chromium.launch({
   args: ['--disable-webgl'],
 })
 try {
-  for (const scenario of ['success', 'missing', 'corrupt', 'timeout']) {
+  for (const scenario of ['success', 'missing', 'corrupt', 'timeout', 'mixed-content']) {
+    // HTTPS pages block HTTP fetches before they reach the route handler.
+    const mixed = scenario === 'mixed-content'
+    const base = (mixed ? 'https' : 'http') + '://winter.invalid/subdirectory/'
     const page = await browser.newPage()
     const attempts = new Set()
     const local = new Set()
@@ -43,7 +45,7 @@ try {
       assert(url.startsWith(base), url)
       const path = url.slice(base.length) || 'index.html'
       if (files.includes(name)) {
-        assert(attempts.has(name), 'Local request before CDN ' + name)
+        if (!mixed) assert(attempts.has(name), 'Local request before CDN ' + name)
         local.add(name)
       }
       const contentType = path.endsWith('.js')
@@ -62,12 +64,14 @@ try {
       .locator('.guide img')
       .first()
       .evaluate((img) => img.decode())
-    assert.deepEqual(attempts, new Set(files))
+    assert.deepEqual(attempts, new Set(mixed ? [] : files))
+    const fallbackFiles = files.filter((name) => !name.startsWith('miniature-'))
     const expected = {
       success: [],
       missing: [snow],
       corrupt: [entry],
-      timeout: files.filter((name) => !name.startsWith('miniature-')),
+      timeout: fallbackFiles,
+      'mixed-content': fallbackFiles,
     }
     assert.deepEqual(local, new Set(expected[scenario]))
     assert.deepEqual(errors, [])
