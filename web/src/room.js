@@ -433,14 +433,50 @@ export function makeRoom(scene) {
   bevel(leather, 0xd01c23, 805, -52, -362, 23, 31, 28)
 
   owner = room
+  // Matching Empire-style pendants. Faceted drops and the warm reflections
+  // on the timber share the static scene cache and need no extra lights.
+  const prism = new T.LatheGeometry(
+    [[0, -0.5], [0.46, -0.2], [0.5, -0.08], [0.16, 0.4], [0, 0.5]].map(([r, y]) => new T.Vector2(r, y)),
+    6,
+  )
+  const crystal = standard({
+    flatShading: true,
+    roughness: 0.11,
+    metalness: 0.32,
+    emissive: 0x93572c,
+    envMapIntensity: 1.5,
+  })
   for (const x of [458, 1150]) {
-    box(brass, 0x8c4817, x, -237, -507, 10, 95, 7)
-    orb(brass, gilt, x, -261, -490, 31, 40, 34)
-    put(disk, brass, gilt, x, -214, -464, 12, 76, 12)
-    put(disk, bright, 0xffdf9c, x, -185, -465, 43, 48, 43)
-    for (const y of [-160, -210]) put(disk, brass, gilt, x, y, -465, 46, 4, 46)
-    halo(x, -190, -446, 212, 0xff8c1b)
-    put(quad, glow, 0xd2701b, x, -205, -492, 300, 519, 1)
+    const z = -436
+    box(brass, gilt, x, -97, -469, 8, 10, 80)
+    put(disk, brass, gilt, x, -130, z, 5, 68, 5)
+    put(disk, brass, gilt, x, -130, z, 29, 9, 29)
+    put(disk, brass, gilt, x, -176, z, 80, 7, 80)
+    put(disk, brass, gilt, x, -218, z, 41, 5, 41)
+    orb(bright, 0xffefa9, x, -182, z, 52, 56, 52)
+    for (let i = 0; i < 16; i++) {
+      const a = (i * tau) / 16
+      const dx = cos(a), dz = sin(a)
+      for (let j = 1; j < 6; j++) {
+        const r = 12 + 26 * (j / 6) ** 2
+        put(glint, brass, ivory, x + dx * r, -130 - j * 7.5, z + dz * r, 6, 9, 6)
+      }
+      put(prism, crystal, i % 2 ? 0xfff2c5 : 0xd6efff, x + dx * 34, -198, z + dz * 34, 12, 42, 12, 0, a)
+      if (i % 2 === 0) {
+        put(prism, crystal, ivory, x + dx * 18, -231, z + dz * 18, 11, 26, 11, 0, a)
+        orb(bright, ivory, x + dx * 40, -176, z + dz * 40, 5, 5, 5)
+      }
+    }
+    put(prism, crystal, 0xfff5df, x, -249, z, 18, 39, 18)
+    halo(x, -185, z + 42, 160, 0x9c5b20)
+    put(quad, glow, 0xea8426, x, -198, -492, 297, 482, 1)
+    for (const side of [-1, 1]) {
+      put(quad, glow, 0x813c12, x + 61 * side, -150, -491, 18, 146, 1, 0, 0, -side * 0.98)
+      put(quad, glow, 0x6f340f, x + 49 * side, -239, -491, 18, 121, 1, 0, 0, side * 0.7)
+      const px = x + side * 24, py = -191 + side * 10
+      halo(px, py, z + 40, 28, 0xffbc58)
+      for (const a of [0, PI / 2]) put(quad, glow, ivory, px, py, z + 41, 4, 35, 1, 0, 0, a + 0.15)
+    }
   }
   // Fitted bookshelf in the alcove.
   box(timber, dark, 1378, -352, -523, 277, 532, 74)

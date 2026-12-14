@@ -146,18 +146,19 @@ function prize(c, kind, t) {
     c.drawImage(sprite, ...spriteBoxes[kind === 'gift' ? 0 : 6], -57, -59, 114, 118)
   }
 }
-function sleigh(c, run) {
+function sleigh(c, run, travel) {
   const { time: t, dash, bank, hit } = run
-  c.rotate(bank * 0.2 + hit * 0.07 * sin(45 * t))
+  c.rotate((Math.abs(bank) < 0.012 ? 0 : bank * 0.2) + hit * 0.07 * sin(45 * t))
   for (const sign of [-1, 1]) {
     c.save()
     c.scale(sign, 1)
-    c.translate(75, -43 + sin(t * 8 + sign) * 5)
+    const gallop = 7 * t + travel * 0.12 + sign
+    c.translate(75, -43 + sin(gallop) * 5)
     for (const d of [-1, 1]) {
       c.save()
       c.scale(d, 1)
       paint(c, 'M8-49Q41-63 34-93M29-67L47-86M21-57L16-81', null, '#603629', 7)
-      paint(c, 'M14-6L24 35', null, '#63352a', 11)
+      paint(c, `M14-6L24 ${32 + 9 * sin(gallop + d)}`, null, '#63352a', 11)
       c.restore()
     }
     ellipse(c, 0, -41, 22, 25, '#9b532b')
@@ -169,6 +170,10 @@ function sleigh(c, run) {
     c.scale(sign, 1)
     paint(c, 'M37 4Q92 32 94-62', null, '#612333', 5)
     paint(c, 'M67 47V99M51 104H87', null, gold, 10)
+    for (let i = 0; i < 15; i++) {
+      const u = (i * 0.619 + 0.15 * travel) % 1
+      ellipse(c, 67 + cos(i) * (5 + 12 * u), 112 + u * 125, 2.7 * (1 - u), 7 * (1 - u), '#ffec93cf')
+    }
     if (dash > 0) {
       c.fillStyle = vertical(c, 100, 140 * dash, '#fff5bb', '#ffe58600')
       c.fillRect(58, 100, 18, 140 * dash)
@@ -194,7 +199,8 @@ export function drawFlight(canvas, run) {
   const w = canvas.width / unit
   const gap = min(0.282 * w, 327)
   const scale = min(1, gap / 265)
-  const { time: t, distance, lane, jump } = run
+  const { time: t, distance, lane, jump, readyTime = 0 } = run
+  const travel = distance + 12 * readyTime
   const cx = w * 0.5 - gap * lane * 0.06
   const near = 18
   const project = (z) => near / (near + z)
@@ -203,12 +209,12 @@ export function drawFlight(canvas, run) {
   c.scale(unit, unit)
   c.lineJoin = c.lineCap = 'round'
   sky(c, w, t)
-  const start = distance % 6
+  const start = travel % 6
   for (let j = 15; j >= -2; j--) {
     if (j * 6 - start < -9) break
     const s = project(j * 6 - start)
     for (const sign of [-1, 1]) {
-      const n = Math.floor(distance / 6) + j + (sign === 1 ? 2 : 0)
+      const n = Math.floor(travel / 6) + j + (sign === 1 ? 2 : 0)
       const x = cx + sign * (gap * 1.78 + ((n % 3 === 0 ? 135 : 6) + sin(n) * 37) * scale) * s
       c.save()
       c.translate(x, 220 + (562 + 160 * scale) * s)
@@ -226,7 +232,7 @@ export function drawFlight(canvas, run) {
     strip.lineTo(x(1.5) - 51 * scale, y(1.5))
     strip.lineTo(x(1.5) + 51 * scale, y(1.5))
     paint(c, strip, vertical(c, 320, 700, '#eefcff09', '#e5feff55', '#badcff33'))
-    for (let z = 75 - (distance % 5); z > -6; z -= 5) {
+    for (let z = 75 - (travel % 5); z > -6; z -= 5) {
       const s = project(z)
       ellipse(c, x(s), y(s), 4 * s, 4 * s, '#efffffdb')
     }
@@ -235,9 +241,9 @@ export function drawFlight(canvas, run) {
   ellipse(c, player, y(1) + 104 * scale, 111 * scale, 23 * scale, '#2238734d')
   function actor() {
     c.save()
-    c.translate(player, y(1) - 168 * jump + 3 * sin(4 * t))
+    c.translate(player, y(1) - 168 * jump + (9 - 6 * min(1, distance / 14)) * sin(3 * t))
     c.scale(scale, scale)
-    sleigh(c, run)
+    sleigh(c, run, travel)
     c.restore()
   }
   const visible = run.items.filter((o) => !o.taken && o.at - distance < 75 && o.at - distance > -7)
@@ -260,7 +266,7 @@ export function drawFlight(canvas, run) {
   if (!drawn) actor()
   for (let i = 0; i < 56; i++) {
     const x = ((i * 0.618) % 1) * w + sin(i + t) * 12
-    const y = (i * 257 + t * (64 + i * 1.46)) % 1000
+    const y = (i * 257 + t * 42 + travel * (3 + i * 0.14)) % 1000
     const r = 1 + (i % 3)
     ellipse(c, x, y, r, r, '#f2f8ff88')
   }

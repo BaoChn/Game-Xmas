@@ -18,6 +18,40 @@ try {
   await page.evaluate(async () => {
     const { Objects } = await import('/src/objects.js')
     const { W, H, defaults } = await import('/src/data.js')
+    const { breeds } = await import('/src/houseCat.js')
+    const { makeCat } = await import('/src/cat.js')
+    const T = await import('/node_modules/three/build/three.module.js')
+    window.renderCats = () => {
+      const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
+      const size = 420
+      renderer.setSize(size, size)
+      const sheet = document.createElement('canvas')
+      sheet.width = size * 6
+      sheet.height = size * Object.keys(breeds).length
+      const c = sheet.getContext('2d')
+      const camera = new T.OrthographicCamera(-0.72, 0.72, 0.72, -0.72, 0.1, 10)
+      camera.position.set(0, 1.06, 7)
+      camera.lookAt(0, 0.5, 0)
+      const scene = new T.Scene()
+      const key = new T.DirectionalLight(0xffeee2, 2.2)
+      key.position.set(-1, 1, 2)
+      const rim = new T.DirectionalLight(0xbedeff, 2)
+      rim.position.set(2, 1, -2)
+      scene.add(key, rim, new T.HemisphereLight(0xffedd8, 0xa89e9b, 1.1))
+      const poses = [{}, { sleep: 1 }, { play: 1 }, { play: 1 }, { pet: 1 }, { eat: 1 }]
+      Object.keys(breeds).forEach((breed, row) => {
+        const cat = makeCat(breed)
+        scene.add(cat.object)
+        poses.forEach((pose, col) => {
+          cat.update(col === 3 ? 0.52 : 0.17, pose)
+          renderer.render(scene, camera)
+          c.drawImage(renderer.domElement, col * size, row * size)
+        })
+        scene.remove(cat.object)
+      })
+      renderer.dispose()
+      return sheet.toDataURL('image/webp', 0.93).split(',')[1]
+    }
     const engine = new Objects(document.body)
     if (!engine.renderer) throw new Error('WebGL 2 is required to render the model previews')
     window.render = (id, thumbnail) => {
@@ -26,6 +60,7 @@ try {
         t: 0.77,
         config: { ...defaults, quality: 2, snow: 0 },
         sleigh: { active: false },
+        hideCat: true,
         magic: 0,
         greeting: 0,
         orb: { size: 1 },
@@ -57,9 +92,15 @@ try {
       return engine.canvas.toDataURL('image/webp', 0.94).split(',')[1]
     }
   })
-  for (const name of ['snow', 'room', 'globe', 'miniature', 'cat']) {
+  for (const name of ['cats', 'room', 'globe', 'miniature', 'cat', 'snow']) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue
     const image = await page.evaluate(
-      (name) => (name === 'miniature' ? window.render('globe', true) : window.render(name, false)),
+      (name) =>
+        name === 'cats'
+          ? window.renderCats()
+          : name === 'miniature'
+            ? window.render('globe', true)
+            : window.render(name, false),
       name,
     )
     const data = Buffer.from(image, 'base64')

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "offline": "vite build --mode offline",
     "test": "node --test test/play.test.mjs && node test/smoke.mjs",
+    "test:cdn": "node test/cdn.mjs",
     "render": "node test/render.mjs"
   },
   "dependencies": {

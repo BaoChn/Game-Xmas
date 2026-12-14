@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { HouseCat } from '../src/houseCat.js'
 import { FlightRun, CatVisit, initialBag } from '../src/play.js'
 
 function host(width = 1280, height = 720) {
@@ -35,6 +36,7 @@ test('Three deliveries at both fast and slow frame rates award the same loot', (
     run.command('start')
     for (let t = 0; t < 28 && run.phase === 'running'; t += dt) {
       const lane = run.nextLane
+      if (run.distance >= 240 && run.distance < 253 && !run.jumpTime) run.command('jump')
       if (lane !== run.target) run.command(lane < run.target ? 'left' : 'right')
       run.step(dt)
     }
@@ -119,4 +121,46 @@ test('Petting is rate limited, and a player who runs out can always feed the cat
   advance(visit, 1.5)
   assert.equal(game.bag.fish, 0)
   assert.equal(game.bag.fed, 1)
+})
+
+test('The ready flyover is animated but time spent there never increases race speed or score', () => {
+  const fresh = new FlightRun(host())
+  const waiting = new FlightRun(host())
+  advance(waiting, 75)
+  assert.equal(waiting.time, waiting.readyTime)
+  assert(waiting.time >= 74.99)
+  assert.equal(waiting.distance, 0)
+  assert.equal(waiting.score, 0)
+  assert.equal(waiting.lives, 3)
+  const before = waiting.readyTime
+  for (const run of [fresh, waiting]) {
+    run.command('start')
+    advance(run, 2)
+  }
+  assert.equal(waiting.readyTime, before)
+  assert(Math.abs(fresh.distance - waiting.distance) < 0.0001)
+  assert(fresh.distance > 44)
+})
+
+test('The cat leaves the sofa, bats a ball and falls asleep on the rug, then returns', () => {
+  const cat = new HouseCat()
+  assert.equal(cat.breed, 'siamese')
+  cat.select('devon')
+  assert.equal(cat.breed, 'devon')
+  cat.select('unknown')
+  assert.equal(cat.breed, 'devon')
+  const [x, y] = cat.projected
+  const states = new Set()
+  for (let i = 0; i < 60 * 70; i++) {
+    cat.step(1 / 60)
+    assert(cat.projected.every(Number.isFinite))
+    if (cat.pose.play === 1 || cat.pose.sleep === 1) {
+      const [floorX, floorY] = cat.projected
+      assert(floorX < x - 500 && floorY > y + 120)
+      states.add(cat.activity)
+    }
+    if (states.size === 2 && cat.activity === 'sit') break
+  }
+  assert.deepEqual([...states], ['play', 'sleep'])
+  assert.deepEqual(cat.projected.slice(0, 2), [x, y])
 })

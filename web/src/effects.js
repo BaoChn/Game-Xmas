@@ -1,4 +1,4 @@
-import { drawVisit } from './visit'
+import { drawVisit, drawHouseCat } from './visit'
 import { art } from './art'
 import { W, H, spriteBoxes, clamp } from './data'
 
@@ -172,6 +172,7 @@ export class Effects {
       if (lit) candle(c, t, 1353, 639, 0.4)
       c.globalCompositeOperation = 'source-over'
       for (const o of game.decorations) this.item(o.i, o.x, o.y, o.size, o.rot)
+      drawHouseCat(c,game)
       if (game.gift && !game.edit) {
         const { x, y, age } = game.gift
         shine(c, gold, x, y, 88, 0.5)
@@ -189,6 +190,7 @@ export class Effects {
     c.save()
     c.translate(game.left, game.top)
     c.scale(1 / game.scale, 1 / game.scale)
+    if (!game.objects.renderer) drawHouseCat(c,game)
     drawVisit(c, game.mini, game.lastW, game.lastH, !game.objects.renderer)
     c.restore()
   }

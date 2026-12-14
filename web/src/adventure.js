@@ -1,4 +1,5 @@
 import { FlightRun, CatVisit, initialBag } from './play'
+import { HouseCat } from './houseCat'
 import { Objects } from './objects'
 import { Effects } from './effects'
 import { clamp, W, H, hotspots, onTree, read, save } from './data'
@@ -27,6 +28,7 @@ export class Adventure {
     this.audio = audio
     this.ui = ui
     this.bag = { ...initialBag, ...read('bag', {}) }
+    this.cat = new HouseCat()
     this.treeRevision = 0
     this.decorations = read('tree', [])
     this.lit = read('candle', false)
@@ -177,7 +179,9 @@ export class Adventure {
     }
     if (this.scene === 'room') {
       if (!this.edit && this.gift && distance(x, y, this.gift) < 86) return 'gift'
-      if (box(x, y, 1387, 423, 189, 181)) return 'cat'
+      const [cx, cy, scale] = this.cat.projected
+      if (box(x, y, cx, cy, scale * 1.15, scale * 1.05)) return 'cat'
+      if (box(x, y, 275, 655, 330, 112)) return 'parcel'
       if (box(x, y, 870, 665, 108, 138)) return 'frame'
       if (box(x, y, 1118, 654, 207, 231) || box(x, y, 1354, 695, 125, 155)) return 'glass'
       if (box(x, y, 803, 452, 421, 277)) return 'fire'
@@ -249,6 +253,11 @@ export class Adventure {
       case 'fire':
         if (this.gift) this.collectGift()
         else this.spawnGift()
+        break
+      case 'parcel':
+        this.changeBag({ fish: 2 })
+        play('gift')
+        this.ui({ unbox: 'fish' })
         break
       case 'gift':
         this.collectGift()
@@ -347,7 +356,7 @@ export class Adventure {
     this.giftTimer = rand(10, 20)
     this.changeBag({ gift: 1 })
     this.audio.play('gift')
-    this.ui({ reward: 5, message: '圣诞礼盒已放入背包' })
+    this.ui({ reward: 5, unbox: 'gift' })
     this.sync()
   }
   points() {
@@ -503,6 +512,7 @@ export class Adventure {
       }
     }
     if (this.scene === 'room' && !this.edit) {
+      this.cat.step(dt)
       const g = this.gift
       if (g) {
         g.age += dt

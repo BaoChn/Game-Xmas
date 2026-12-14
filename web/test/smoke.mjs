@@ -20,6 +20,8 @@ async function exercise(page, url) {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
 
+  // Test the complete local fallback without contacting the deployment CDN.
+  await page.route('https://cdn.a-b.cc/Web/app/**', (route) => route.abort())
   await page.goto(url)
   await page.locator('main.ready').waitFor()
   await count(0)
@@ -65,6 +67,11 @@ async function exercise(page, url) {
     )
   }
   await press('f')
+  const buttonBox = await button('开始飞行').boundingBox()
+  assert(
+    Math.abs(buttonBox.x + buttonBox.width / 2 - 640) < 1 &&
+      Math.abs(buttonBox.y + buttonBox.height / 2 - 360) < 1,
+  )
   await button('开始飞行').click()
   await button('飞跃').click()
   await press('p')
@@ -83,7 +90,10 @@ async function exercise(page, url) {
   const loot = await saved('bag')
   assert(loot.gift >= 9 && loot.stocking >= 3 && loot.fish > 3 && loot.best >= 300)
   await press('b')
-  await button('拆开').click()
+  await button('打开圣诞礼盒').click()
+  await page.getByRole('dialog', { name: '开启礼盒' }).waitFor()
+  await press('Escape')
+  await page.getByRole('dialog', { name: '圣诞背包' }).waitFor()
   await button('兑换').click()
   assert.deepEqual(await saved('bag'), {
     ...loot,
@@ -100,6 +110,8 @@ async function exercise(page, url) {
   // A gift may already have arrived on the fireplace timer.
   if (await button('壁炉礼物').isVisible()) await button('壁炉礼物').click()
   await button('拾取礼物').click()
+  await button('跳过开箱动画').click()
+  assert.equal((await saved('bag')).gift, loot.gift)
   await count(4)
   await button('装扮圣诞树').click()
   await button('姜饼人').click()
@@ -109,6 +121,12 @@ async function exercise(page, url) {
   assert.equal((await saved('tree'))[0].i, 3)
 
   await button('陪猫咪玩').click()
+  assert.equal(await button('暹罗').getAttribute('aria-pressed'), 'true')
+  for (const name of ['德文', '橘白', '布偶']) {
+    await button(name).click()
+    assert.equal(await button(name).getAttribute('aria-pressed'), 'true')
+  }
+  assert.equal(await saved('breed'), 'ragdoll')
   await button('摸摸它').click()
   await page.getByLabel('亲密度1/5').waitFor()
   const treats = (await saved('bag')).fish
@@ -137,11 +155,23 @@ async function exercise(page, url) {
   assert.equal(await page.locator('.portrait').isVisible(), fallback)
   assert.match(await saved('photo'), /^data:image\/jpeg;base64,/)
 
+  await button('截图分享').click()
+  const png = page.locator('.share-preview')
+  await png.evaluate((img) => img.decode())
+  assert((await png.evaluate((img) => img.naturalWidth)) >= 800)
+  const download = page.waitForEvent('download')
+  await button('保存 PNG').click()
+  const shot = await download
+  assert.match(shot.suggestedFilename(), /globe-.*\.png$/)
+  assert.equal(await shot.failure(), null)
+  await button('关闭').click()
+  console.log('Photo upload and PNG export OK')
   await page.reload()
   await page.locator('main.ready').waitFor()
   await count(8)
   await button('取消静音').waitFor()
   assert.equal((await saved('bag')).fed, 1)
+  assert.equal(await saved('breed'), 'ragdoll')
   await button('打开背包').click()
   await button('收藏 8/8').waitFor()
   await press('Escape')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeGlobe } from './globe'
+import { makeChandelier } from './chandelier'
 
 const { sin, cos, PI } = Math
 const tau = 2 * PI
@@ -586,15 +587,15 @@ function room(scene) {
   }
   const embers = haloTexture([
     [0, '#ffffc6'],
-    [0.18, '#ffc448ee'],
-    [0.23, '#ffa409ad'],
+    [0.13, '#ffcc67c5'],
+    [0.21, '#ffa4098f'],
     [0.3, '#ff870a43'],
     [0.62, '#ff600018'],
     [1, '#f1600000'],
   ])
   const bokehMaterial = new T.MeshBasicMaterial({
     map: embers,
-    opacity: 0.73,
+    opacity: 0.68,
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -604,7 +605,7 @@ function room(scene) {
     const pos = parent.localToWorld(new T.Vector3(x, y, z))
     glowInstances.push(new T.Matrix4().makeScale(size, size, 1).setPosition(pos))
   }
-  // A distant fir and a pair of sconces frame the view through the window.
+  // A distant fir and a hearth frame the window.
   const fir = group(scene, 2990, -2310, -2520)
   const greens = finish(0x0e281b, 0.81)
   for (let i = 0; i < 8; i++) {
@@ -614,21 +615,16 @@ function room(scene) {
     for (let j = 0; j < 15; j++) {
       const a = (j / 15 + random() * 0.04) * tau
       const radius = r * (0.74 + 0.16 * random())
-      bulb(fir, radius * sin(a), y - 580 + random() * 376, radius * cos(a) + 101, 265 + random() * 495)
+      bulb(fir, radius * sin(a), y - 580 + random() * 376, radius * cos(a) + 101, 314 + random() * 422)
     }
   }
   const hearth = group(scene, -1500, -390, -2870)
-  const copper = finish(0xb4531a, 0.34, 0.83)
+
   box(hearth, wall, 1490, 2170, 332, 0, 15, 0, 30)
   box(hearth, oak, 1760, 132, 545, 0, 694, 0, 23)
   box(hearth, mullion, 1100, 1310, 44, 0, -121, 180)
   put(hearth, new T.PointLight(0xff6610, 1860000, 2540), 180, -95, 586)
-  for (let i = 0; i < 5; i++) {
-    const c = group(hearth, i * 320 - 664, 794, 191)
-    const h = 96 + random() * 288
-    mesh(c, new T.CylinderGeometry(44, 47, h, 14), copper, 0, h / 2, 0)
-    bulb(c, 0, h + 12, 30, 871)
-  }
+
   const bulbs = new T.InstancedMesh(new T.PlaneGeometry(1, 1), bokehMaterial, glowInstances.length)
   glowInstances.forEach((matrix, i) => bulbs.setMatrixAt(i, matrix))
   bulbs.renderOrder = -5
@@ -643,16 +639,17 @@ function room(scene) {
 function depthOfField(scene) {
   const far = new T.Scene()
   room(far)
+  const update = makeChandelier(far, scene)
   put(far, new T.DirectionalLight(0xffc375, 0.42), -2, 3, 3)
   far.add(new T.HemisphereLight(0xffb665, 0x7a4040, 0.61))
-  const focus = new T.WebGLRenderTarget(272, 153)
-  const blurred = new T.WebGLRenderTarget(272, 153, { depthBuffer: false })
+  const focus = new T.WebGLRenderTarget(384, 216)
+  const blurred = new T.WebGLRenderTarget(384, 216, { depthBuffer: false })
   focus.texture.colorSpace = blurred.texture.colorSpace = T.SRGBColorSpace
   const filter = new T.Scene()
   const lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
   lens.position.z = 1
   const shader = new T.ShaderMaterial({
-    uniforms: { source: { value: focus.texture }, px: { value: new T.Vector2(1 / 272, 1 / 153) } },
+    uniforms: { source: { value: focus.texture }, px: { value: new T.Vector2() } },
     vertexShader: `
       varying vec2 coords;
       void main(){coords=uv;gl_Position=vec4(position.xy,0.,1.);}
@@ -665,7 +662,7 @@ function depthOfField(scene) {
         vec3 sum=texture2D(source,coords).rgb;
         for (int i=0;i<16;i++) {
           float a=float(i)*2.399963;
-          vec2 shift=px*sqrt(0.29*float(i+1))*vec2(cos(a),sin(a));
+          vec2 shift=px*sqrt(0.205*float(i+1))*vec2(cos(a),sin(a));
           sum+=texture2D(source,coords+shift).rgb;
         }
         gl_FragColor=vec4(sum/17.,1.);
@@ -681,8 +678,8 @@ function depthOfField(scene) {
     oldView.copy(camera.matrixWorld)
     oldProjection.copy(camera.projectionMatrix)
     const aspect = renderer.domElement.width / renderer.domElement.height
-    const width = Math.max(64, Math.round(Math.min(272, 272 * aspect)))
-    const height = Math.max(64, Math.round(Math.min(272, 272 / aspect)))
+    const width = Math.max(64, Math.round(Math.min(384, 384 * aspect)))
+    const height = Math.max(64, Math.round(Math.min(384, 384 / aspect)))
     focus.setSize(width, height)
     blurred.setSize(width, height)
     shader.uniforms.px.value.set(1 / width, 1 / height)
@@ -696,19 +693,22 @@ function depthOfField(scene) {
       renderer.setRenderTarget(prev)
     }
   }
-  return () => {
-    scene.onBeforeRender = () => {}
-    scene.background = null
-    far.traverse((o) => {
-      if (o.isInstancedMesh) o.dispose()
-      o.geometry?.dispose()
-      o.material?.map?.dispose()
-      o.material?.dispose()
-    })
-    screen.geometry.dispose()
-    shader.dispose()
-    focus.dispose()
-    blurred.dispose()
+  return {
+    update,
+    dispose() {
+      scene.onBeforeRender = () => {}
+      scene.background = null
+      far.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose()
+        o.geometry?.dispose()
+        o.material?.map?.dispose()
+        o.material?.dispose()
+      })
+      screen.geometry.dispose()
+      shader.dispose()
+      focus.dispose()
+      blurred.dispose()
+    },
   }
 }
 
@@ -716,7 +716,7 @@ export function makeTable(scene) {
   const brass = gild()
   const shade = shadows()
   bench(scene)
-  const dispose = depthOfField(scene)
+  const background = depthOfField(scene)
   const frame = makeFrame(brass)
   const candle = makeCandle(brass)
   put(scene, frame.object, -8, top, -615).rotation.set(-0.105, 0.32, 0, 'YXZ')
@@ -757,6 +757,8 @@ export function makeTable(scene) {
     glow.raycast = () => {}
     return material
   }
+  pool(0xffaa4e, 237, -810, 610, 2330, 0.31)
+  pool(0xff9833, 213, -680, 88, 1860, 0.18)
   pool(0xff912d, -206, -988, 742, 2520, 0.24)
   pool(0xffa739, -56, -1265, 102, 1150, 0.25)
   pool(0xff7010, 1950, -641, 339, 1912, 0.16)
@@ -777,8 +779,9 @@ export function makeTable(scene) {
   anchors.wind.userData.action = 'wind'
   return {
     anchors,
-    dispose,
+    dispose: background.dispose,
     update(game, photo = '', scale = 1) {
+      background.update(game.t)
       base.scale.setScalar(720 * scale)
       hard.scale.setScalar(scale)
       soft.scale.setScalar(scale)

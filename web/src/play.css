@@ -348,3 +348,140 @@ main:has(.status-panel) .inventory {
     padding: 16px 23px;
   }
 }
+
+/* Keep the launch control centered, clear of the sleigh below it. */
+.play-dock.takeoff {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+.takeoff .primary {
+  min-width: 180px;
+  height: 56px;
+  letter-spacing: 0.08em;
+  font-size: 20px;
+  font-family: var(--serif);
+  border: 2px solid #ffd67b;
+  box-shadow:
+    0 6px 17px #0b123e88,
+    inset 0 2px 4px #ffcd885e,
+    inset 0 -3px 1px #4d1113a6;
+  background: linear-gradient(#c8422c, #921f18);
+  transition:
+    transform 0.18s,
+    filter 0.18s;
+}
+.takeoff .primary:hover {
+  transform: scale(1.045);
+}
+.takeoff .primary:active {
+  transform: scale(0.96);
+}
+.takeoff p {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  width: max-content;
+  max-width: 96vw;
+}
+.breeds {
+  display: flex;
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  top: calc(var(--edge) * 0.78 + 58px + env(safe-area-inset-top));
+  border-radius: 30px;
+  padding: 4px;
+}
+.breeds button {
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 24px;
+  padding: 7px 13px;
+  color: #fff0ca;
+}
+.breeds [aria-pressed='true'] {
+  color: #5c270e;
+  text-shadow: 0 1px #fff4c2;
+  background: linear-gradient(#ffeebb, #eeb362);
+}
+.parcel-icon .item {
+  font-size: 50px;
+}
+button.camera {
+  z-index: 5;
+  position: absolute;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  bottom: calc(var(--foot) + env(safe-area-inset-bottom));
+  width: 40px;
+}
+.keys {
+  margin-left: 56px;
+}
+.mobile-nav {
+  margin-left: 48px;
+}
+@media (max-width: 800px) {
+  .breeds {
+    top: calc(115px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .breeds button {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  .takeoff .primary {
+    min-width: 156px;
+    height: 48px;
+    font-size: 18px;
+  }
+}
+@media (max-width: 680px) {
+  button.camera {
+    width: 36px;
+  }
+  .mobile-nav {
+    margin-left: 42px;
+  }
+}
+@media (max-width: 425px) {
+  .mobile-nav {
+    margin-left: 0;
+    bottom: calc(var(--foot) + 46px + env(safe-area-inset-bottom));
+  }
+  .inventory {
+    padding: 0 9px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .breeds {
+    top: calc(65px + env(safe-area-inset-top));
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    transform: none;
+  }
+  .breeds button {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .takeoff p {
+    bottom: calc(100% + 6px);
+  }
+}
+
+@media (max-width: 600px) and (min-height: 521px), (max-width: 520px) and (orientation: portrait) {
+  main:has(.editor) .camera {
+    bottom: calc(var(--foot) + 154px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 365px) {
+  .inventory {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    padding: 0;
+  }
+  .inventory svg {
+    margin: 0;
+  }
+}

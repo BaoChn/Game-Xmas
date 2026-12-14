@@ -16,6 +16,7 @@ import {
   Gift,
   Trophy,
 } from 'lucide-react'
+import { Share } from './Share'
 import { supplies } from './play'
 import { items, spriteBoxes, scenes, goals, defaults } from './data'
 
@@ -138,7 +139,7 @@ const chapters = [
         '当一回圣诞老人',
         '点雪橇或按 F 起飞。左右滑动或按 A、D 换道，上滑或按空格越过冰晶。穿过三个金环送礼，按 P 暂停。',
       ],
-      ['走进小屋', '按 B 查看背包。礼盒和圣诞袜可以换鱼饼。点红门，去看看沙发上的小猫。'],
+      ['走进小屋', '按 B 查看背包。礼盒和圣诞袜可以换鱼饼。点红门，去客厅找小猫。'],
     ],
   },
   {
@@ -147,8 +148,11 @@ const chapters = [
     caption: '松枝上，还缺一枚你喜欢的挂饰。',
     tips: [
       ['装扮圣诞树', '点圣诞树，挑一件挂饰，再点树枝挂上。点已有挂饰就能取下。'],
-      ['收下礼物', '点炉火或等待礼盒掉落，点礼盒收入背包。点茶几上的水晶球走近看看。'],
-      ['陪伴小猫', '点猫咪或按 C 靠近，摸摸它。向左下拉鱼饼，瞄准嘴边松手。也能用方向键调整，再按空格投喂。'],
+      ['收下礼物', '点壁炉掉落的礼盒收入背包，点树下礼盒拆出小鱼饼。点茶几的水晶球走近看看。'],
+      [
+        '陪伴小猫',
+        '点沙发或地毯上的小猫，也可按 C 靠近。选好猫咪，向左下拉鱼饼后松手，或用方向键瞄准、空格投喂。',
+      ],
     ],
   },
   {
@@ -238,7 +242,20 @@ function Bag({ bag, collected, close, useItem, flying }) {
           <div className="stock-list">
             {Object.entries(supplies).map(([id, name]) => (
               <div key={id} className="stock-row">
-                {id === 'fish' ? <Fish /> : <Icon i={id === 'gift' ? 0 : 6} />}
+                {id === 'fish' ? (
+                  <Fish />
+                ) : id === 'gift' ? (
+                  <button
+                    className="parcel-icon"
+                    disabled={!bag.gift}
+                    aria-label="打开圣诞礼盒"
+                    onClick={() => useItem('gift')}
+                  >
+                    <Icon i={0} />
+                  </button>
+                ) : (
+                  <Icon i={6} />
+                )}
                 <div>
                   <strong>
                     {name} × {bag[id]}
@@ -375,7 +392,15 @@ export function Popup({ type, close, ...props }) {
   return (
     <dialog
       ref={ref}
-      aria-label={{ settings: '游戏设置', guide: '圣诞手记', bag: '圣诞背包', photo: '相框里的回忆' }[type]}
+      aria-label={
+        {
+          settings: '游戏设置',
+          guide: '圣诞手记',
+          bag: '圣诞背包',
+          photo: '相框里的回忆',
+          share: '截图分享',
+        }[type]
+      }
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -385,6 +410,12 @@ export function Popup({ type, close, ...props }) {
       }}
     >
       <div className={'panel ' + type}>
+        {type === 'share' && (
+          <>
+            <h2>截图分享</h2>
+            <Share game={props.game} />
+          </>
+        )}
         {type === 'settings' && <Settings {...props} />}
         {type === 'guide' && <Guide {...props} />}
         {type === 'bag' && <Bag close={close} {...props} />}

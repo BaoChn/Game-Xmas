@@ -210,7 +210,11 @@ export class Objects {
       const { orb, sleigh: s, t, energy, angle } = game
       const globe = this.current === 'globe'
       this.canvas.style.visibility = globe || s.active ? '' : 'hidden'
-      if (this.current === 'room' || (!globe && !s.active)) return
+      if (this.current === 'room') {
+        this.anchors.cat = game.cat.projected.slice(0, 2)
+        return
+      }
+      if (!globe && !s.active) return
       const size = globe ? 696 * orb.size : s.size
       const w = size * this.w,
         h = size * this.h

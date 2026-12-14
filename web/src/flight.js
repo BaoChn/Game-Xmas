@@ -279,8 +279,8 @@ function tracks(scene, rng, soft) {
         float u=fract((vUv.y*101.+travel)/5.);
         float fade=smoothstep(.0,.29,1.-vUv.y);
         float edge=exp(-abs(x-.72)*35.);
-        float dash=smoothstep(.32,.44,u)*(1.-smoothstep(.46,.53,u));
-        float shine=.18*exp(-x*3.)+.12*exp(-x*x*50.)+.27*edge+.5*dash*exp(-x*12.);
+        float dash=smoothstep(.22,.48,u)*(1.-smoothstep(.48,.54,u));
+        float shine=.18*exp(-x*3.)+.12*exp(-x*x*50.)+.27*edge+dash*(.5*exp(-x*12.)+.25*edge);
         gl_FragColor=vec4(.25,.72,1.,fade*shine);
       }
     `,
@@ -311,13 +311,40 @@ function tracks(scene, rng, soft) {
   )
   dots.frustumCulled = false
   scene.add(dots)
-  return (distance, t) => {
+  // Only stretch snowflakes passing outside the lanes. Near the vanishing
+  // point the flakes stay small to preserve the silhouettes of pickups.
+  const streaks = new T.BufferGeometry()
+  const vertices = new T.Float32BufferAttribute(new Float32Array(124 * 6), 3)
+  streaks.setAttribute('position', vertices)
+  const wind = new T.LineSegments(
+    streaks,
+    new T.LineBasicMaterial({
+      color: 0xadddff,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  wind.frustumCulled = false
+  scene.add(wind)
+  return (distance, t, pace) => {
     m.uniforms.travel.value = distance
     for (let i = 0; i < attr.count; i++) {
       attr.setZ(i, ((stars[3 * i + 2] + distance) % 100) - 82)
       if (i >= 650) attr.setY(i, stars[3 * i + 1] + sin(i + t) * 0.86)
     }
     attr.needsUpdate = true
+    wind.material.opacity = 0.09 + pace * 0.14
+    for (let j = 0; j < vertices.count; j += 2) {
+      const id = 650 + j
+      const x = attr.getX(id)
+      const y = attr.getY(id)
+      const z = attr.getZ(id)
+      const length = abs(x) > 8 ? 0.6 + 1.8 * pace : 0
+      vertices.setXYZ(j, x, y, z)
+      vertices.setXYZ(j + 1, x, y, z - length)
+    }
+    vertices.needsUpdate = true
   }
 }
 
@@ -489,23 +516,30 @@ export function makeFlight(scene) {
   return {
     camera,
     update(run, aspect) {
-      const { time: t, bank, lane, jump, dash, hit, distance } = run
+      const { time: t, bank, lane, jump, dash, hit, distance, readyTime = 0 } = run
+      // The preflight glide advances the scenery only. Its frozen offset
+      // carries through launch, leaving collision positions in game units.
+      const travel = distance + 12 * readyTime
+      const cruising = T.MathUtils.smoothstep(distance, 0, 14)
+      const pace = cruising * (0.42 + 0.58 * min(1, distance / 320)) + dash * 0.4
+      const turn = abs(bank) < 0.012 ? 0 : bank
       const portrait = max(0, min(1, (1.1 - aspect) * 1.6))
       camera.aspect = aspect
-      camera.fov = 47 + portrait * 11.5 + dash * 5
-      camera.position.set(lane * 1.08 - 0.4, 8.75 + portrait * 2 + jump * 0.7, 24.66 + portrait * 4.7)
-      camera.rotation.set(-0.245 + portrait * 0.041 - bank * 0.003, 0, -bank * 0.029)
+      camera.fov = 47 + portrait * 11.5 + pace * 2.4 + dash * 4
+      camera.position.set(lane * 1.45, 8.75 + portrait * 2 + jump * 0.7, 24.66 + portrait * 4.7)
+      camera.rotation.set(-0.245 + portrait * 0.041, 0, -turn * 0.022)
       camera.updateProjectionMatrix()
-      updateTown(distance)
-      updateTrails(distance, t)
-      sparks(distance, dash, hit)
-      santa.update(t + distance * 0.024)
+      updateTown(travel)
+      updateTrails(travel, t, pace)
+      sparks(travel, dash, hit)
+      santa.update(t + travel * 0.018)
       santa.object.scale.set(8.52, 8.52, 11.4)
-      santa.object.position.set(lane * TRACK, jump * 3.4 + 0.13 * sin(t * 3), 4.19)
+      santa.object.position.set(lane * TRACK, jump * 3.4 + (0.25 - cruising * 0.13) * sin(t * 3), 4.19)
+      // makeSleigh's forward axis is +X. The lane axis is exactly -Z.
       santa.object.rotation.set(
-        0.025 * sin(t * 2),
-        PI / 2 + 0.158 - bank * 0.27,
-        bank * -0.23 + hit * 0.19 * sin(t * 48),
+        0.017 * sin(t * 2),
+        PI / 2 - turn * 0.19,
+        -turn * 0.23 + hit * 0.19 * sin(t * 48),
         'ZXY',
       )
       for (const name in pool) counts[name] = 0

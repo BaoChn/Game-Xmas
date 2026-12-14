@@ -12,6 +12,7 @@ import {
   Fish,
   PawPrint,
 } from 'lucide-react'
+import { breeds } from './houseCat'
 import { supplies } from './play'
 import { Icon } from './panels'
 
@@ -51,6 +52,21 @@ export function PlayHUD({ game }) {
             {game.bag.fish}
           </span>
           <span>已喂 {game.bag.fed}</span>
+        </div>
+        <div className="breeds wood" role="group" aria-label="选择猫咪">
+          {Object.entries(breeds).map(([id, name]) => (
+            <button
+              key={id}
+              aria-pressed={game.cat.breed === id}
+              onClick={() => {
+                game.cat.select(id)
+                game.audio.play('pet')
+                game.sync()
+              }}
+            >
+              {name}
+            </button>
+          ))}
         </div>
         <div className="play-dock cat-dock">
           <p role="status">{feedback || '轻抚猫咪，或向左下拉动小鱼饼，松手投喂'}</p>
@@ -113,11 +129,11 @@ export function PlayHUD({ game }) {
       )}
       {ready && (
         <div className="play-dock takeoff">
-          <p>左右换道，飞跃冰晶，穿过 3 道金环送礼</p>
           <button className="primary" onClick={() => mini.command('start')}>
             <Play />
             开始飞行
           </button>
+          <p>左右换道，飞跃冰晶，穿过 3 道金环送礼</p>
         </div>
       )}
       {(over || phase === 'paused') && (

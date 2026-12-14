@@ -544,7 +544,9 @@ export function makeFir(outside = false) {
       new T.MeshStandardMaterial({ roughness: 0.49, metalness: 0.08, vertexColors: true }),
     )
     parcels(gifts, object)
-    gifts.finish().position.y = 3.5
+    const pile = gifts.finish()
+    pile.position.y = 3.5
+    pile.userData.action = 'parcel'
   }
   trunk.finish()
   crown(object, outside, random)

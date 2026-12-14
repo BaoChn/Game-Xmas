@@ -1,0 +1,33 @@
+.panel.share {
+  width: min(680px, calc(100vw - 40px));
+}
+.share-preview {
+  display: block;
+  max-width: 100%;
+  max-height: min(56vh, calc(100dvh - 265px));
+  height: auto;
+  width: auto;
+  border-radius: 6px;
+  border: 4px solid #fff6da;
+  box-shadow:
+    0 0 0 1px #b88753,
+    0 3px 9px #45241055;
+}
+.share-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.share-actions .primary + .primary {
+  background: linear-gradient(#227155, #0c4839);
+}
+@media (max-width: 500px), (max-height: 560px) {
+  .share-actions .primary {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .share-preview {
+    max-height: clamp(98px, calc(100dvh - 215px), 59dvh);
+  }
+}

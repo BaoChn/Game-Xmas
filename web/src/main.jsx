@@ -2,6 +2,7 @@ import { art, previews } from './art'
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -27,6 +28,7 @@ import { Adventure } from './adventure'
 import { ChristmasAudio } from './audio'
 import { defaults, read, save, scenes, items, clamp } from './data'
 import { Popup, Slider, Icon } from './panels'
+import { Unbox } from './Unbox'
 import { PlayHUD } from './PlayHUD'
 import './style.css'
 import './play.css'
@@ -195,6 +197,7 @@ function App() {
   const [collected, setCollected] = useState(() => read('collection', []))
   const [photo, setPhoto] = useState(() => read('photo', ''))
   const [popup, setPopup] = useState(null)
+  const [unbox, setUnbox] = useState(null)
   const [menu, setMenu] = useState(false)
   const [page, setPage] = useState(0)
   const [toast, setToast] = useState(null)
@@ -214,7 +217,8 @@ function App() {
     setToast({ message, reward })
     timer.current = setTimeout(() => setToast(null), 2600)
   }
-  function dispatch({ reward, message, popup, travel: to, photo: frame, ...data }) {
+  function dispatch({ reward, message, popup, unbox, travel: to, photo: frame, ...data }) {
+    if (unbox) setUnbox(unbox)
     if (Object.keys(data).length) setState((s) => ({ ...s, ...data }))
     if ('mini' in data && data.mini !== mini) setToast(null)
     if (to) travel(to, frame)
@@ -265,7 +269,10 @@ function App() {
       return
     }
     const change = id === 'gift' ? { gift: -1, fish: 2 } : { stocking: -3, fish: 5 }
-    if (g.current.changeBag(change)) sound('gift')
+    if (g.current.changeBag(change)) {
+      if (id === 'gift') setUnbox('fish')
+      sound('gift')
+    }
   }
   function turn(by) {
     const n = clamp(page + by, 0, 3)
@@ -291,7 +298,7 @@ function App() {
     g.current.cursor = { x, y }
   }
   function keydown(e) {
-    if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (unbox || e.ctrlKey || e.altKey || e.metaKey) return
     audio.current.unlock()
     const game = g.current,
       k = e.code
@@ -417,7 +424,9 @@ function App() {
     window.addEventListener('blur', blur)
     window.addEventListener('wheel', wheel, { passive: false })
     if (game.objects.renderer) loaded(true)
-    for (const id of game.objects.renderer ? ['items', 'hud'] : ['snow', 'room', 'globe', 'items', 'hud']) {
+    for (const id of game.objects.renderer
+      ? ['items', 'hud']
+      : ['snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat']) {
       const img = new Image()
       if (id === 'snow' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
       img.src = art[id]
@@ -438,9 +447,9 @@ function App() {
   }, [photo])
   useEffect(() => {
     const game = g.current
-    game.paused = !!(popup || menu)
+    game.paused = !!(popup || menu || unbox)
     if (game.paused) game.resetInputs()
-  }, [popup, menu])
+  }, [popup, menu, unbox])
   return (
     <main
       className={ready ? 'ready' : 'loading'}
@@ -560,6 +569,9 @@ function App() {
           </div>
         </>
       )}
+      <button className="round camera" title="截图分享" aria-label="截图分享" onClick={() => open('share')}>
+        <Camera />
+      </button>
       {!edit && (
         <button className="inventory wood" aria-label="打开背包" title="背包 (B)" onClick={() => open('bag')}>
           <Backpack size={20} />
@@ -575,6 +587,7 @@ function App() {
       {popup && (
         <Popup
           type={popup}
+          game={g.current}
           close={() => open(null)}
           config={config}
           update={update}
@@ -588,6 +601,7 @@ function App() {
           choose={choose}
         />
       )}
+      {unbox && <Unbox kind={unbox} onDone={() => setUnbox(null)} />}
       {!ready && (
         <div className="loader">
           <Sparkles />

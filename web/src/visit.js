@@ -2,6 +2,9 @@ import * as T from 'three'
 import { mouth } from './play'
 import { moving } from './lighting'
 import { makeCat } from './cat'
+import { seat, breeds } from './houseCat'
+import { art } from './art'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 function fishBiscuit() {
   const dough = new T.Shape()
@@ -34,17 +37,67 @@ function fishBiscuit() {
   return fish
 }
 
+// A coiled wool ball with a loose tail lying across the carpet.
+function yarn() {
+  const group = new T.Group()
+  const cord = new T.MeshStandardMaterial({ color: 0xff7584, roughness: 0.94 })
+  const ball = new T.Mesh(
+    new T.SphereGeometry(0.111, 22, 14),
+    new T.MeshStandardMaterial({ color: 0xa41e34 }),
+  )
+  const coils = []
+  for (let i = 0; i < 4; i++) {
+    for (let j = -3; j <= 3; j++) {
+      const z = j * 0.014
+      const coil = new T.TorusGeometry(Math.sqrt(0.112 ** 2 - z * z), 0.0058, 4, 26)
+      coils.push(
+        coil
+          .translate(0, 0, z)
+          .rotateX(0.64 * i)
+          .rotateY(1.8 * i),
+      )
+    }
+  }
+  ball.add(new T.Mesh(mergeGeometries(coils), cord))
+  const path = new T.CatmullRomCurve3(
+    [
+      [0.22, 0.012, 0.45],
+      [0.4, 0.012, 0.57],
+      [0.68, 0.012, 0.51],
+      [0.57, 0.012, 0.42],
+      [0.58, 0.012, 0.56],
+      [0.91, 0.012, 0.6],
+    ].map((p) => new T.Vector3(...p)),
+  )
+  const strand = new T.Mesh(new T.TubeGeometry(path, 40, 0.009, 6, false), cord)
+  group.add(ball, strand)
+  return {
+    group,
+    update(t, play) {
+      group.visible = play > 0.01
+      if (!group.visible) return
+      const roll = rollAt(t)
+      ball.position.set(0.207 + roll, 0.12, 0.423 + roll * 0.41)
+      ball.rotation.set(roll * 3, 0, -roll * 8)
+      group.scale.setScalar(play)
+      group.position.set(0.25 * (1 - play), 0, 0.43 * (1 - play))
+    },
+  }
+}
+function rollAt(t) {
+  return 0.084 * (1 - Math.sin(t * 4.5)) + 0.013 * Math.cos(t * 9)
+}
+
 export function makeVisit(scene) {
-  const cat = makeCat()
-  cat.object.position.set(1319, -501, 141)
-  cat.object.rotation.y = -0.51
-  cat.object.scale.setScalar(148)
+  const cats = new Map()
+  const body = new T.Group()
+  body.userData.action = 'cat'
+  const wool = yarn()
   const anchor = new T.Object3D()
-  anchor.position.set(0, 0.53, 0.36)
-  cat.object.add(anchor)
+  body.add(anchor, wool.group)
   const fish = fishBiscuit()
-  scene.add(cat.object, fish)
-  moving(cat.object)
+  scene.add(body, fish)
+  moving(body)
   moving(fish)
   const camera = new T.PerspectiveCamera(42, 1, 3, 4500)
   const center = new T.Vector3()
@@ -54,7 +107,24 @@ export function makeVisit(scene) {
     camera,
     update(game) {
       const visit = game.mini?.id === 'cat' ? game.mini : undefined
-      cat.update(game.t, visit)
+      const pose = visit || !game.cat ? seat : game.cat.pose
+      body.visible = !game.hideCat
+      body.position.set(pose.x, pose.y, pose.z)
+      body.rotation.y = pose.yaw
+      body.scale.setScalar(pose.scale)
+      anchor.position.set(-0.12 * (pose.sleep || 0), 0.53 - 0.27 * (pose.sleep || 0), 0.36)
+      if (body.visible) {
+        const breed = game.cat?.breed || 'siamese'
+        if (!cats.has(breed)) {
+          const model = makeCat(breed)
+          moving(model.object)
+          body.add(model.object)
+          cats.set(breed, model)
+        }
+        for (const [id, cat] of cats) cat.object.visible = id === breed
+        cats.get(breed).update(game.t, visit || pose)
+        wool.update(game.t, pose.play || 0)
+      }
       fish.visible = !!visit && game.bag.fish > 0
       if (!visit) return
       // Keep the projected muzzle in the same place at every aspect ratio.
@@ -163,4 +233,67 @@ export function drawVisit(c, visit, w, h, fallback) {
     c.font = 'bold ' + Math.round(0.055 * r) + 'px sans-serif'
     c.fillText('♥', mouth.x * w + 0.15 * r, mouth.y * h - r * (0.18 + (1 - pulse) * 0.16))
   }
+}
+
+// The compatibility renderer uses transparent portraits baked from the same
+// animated models. Keep the muzzle aligned to the physics in portrait mode too.
+let portraits
+export function drawHouseCat(c, game) {
+  const visit = game.mini
+  const pose = visit || game.cat.pose
+  if (!portraits) {
+    portraits = new Image()
+    portraits.src = art.cats
+  }
+  if (!portraits.naturalWidth) return
+  const [x, y, size] = visit
+    ? [game.lastW * mouth.x, game.lastH * mouth.y, 0.4 * Math.min(game.lastW, game.lastH)]
+    : game.cat.projected
+  const row = Object.keys(breeds).indexOf(game.cat.breed)
+  const col =
+    pose.sleep > 0.48
+      ? 1
+      : pose.play > 0.1
+        ? Math.sin(game.t * 9) > 0
+          ? 2
+          : 3
+        : pose.pet > 0.18
+          ? 4
+          : pose.eat > 0.2
+            ? 5
+            : 0
+  const cell = portraits.naturalHeight / 4
+  const breath = 1 + Math.sin(game.t * 2.5) * 0.009
+  c.save()
+  c.globalAlpha = 1
+  c.translate(x, y + size * (0.53 - (pose.sleep || 0) * 0.27))
+  c.scale(size, size)
+  c.fillStyle = '#20091172'
+  c.beginPath()
+  c.ellipse(0, 0.015, 0.37, 0.055, 0, 0, Math.PI * 2)
+  c.fill()
+  c.drawImage(portraits, col * cell, row * cell, cell, cell, -0.72, -1.22 * breath, 1.44, 1.44 * breath)
+  if (pose.play > 0.01) {
+    c.translate(0.25 + rollAt(game.t), 0.014)
+    c.scale(pose.play, pose.play)
+    c.fillStyle = '#b51c46'
+    c.strokeStyle = '#ff858b'
+    c.lineWidth = 0.008
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.bezierCurveTo(0.3, 0.16, 0.21, -0.11, 0.41, 0.04)
+    c.stroke()
+    c.translate(0, -0.104)
+    c.rotate(rollAt(game.t) * 6)
+    c.beginPath()
+    c.arc(0, 0, 0.12, 0, Math.PI * 2)
+    c.fill()
+    c.clip()
+    for (let i = -3; i <= 3; i++) {
+      c.beginPath()
+      c.ellipse(i * 0.04, 0, 0.09, 0.122, 0.55, 0, Math.PI * 2)
+      c.stroke()
+    }
+  }
+  c.restore()
 }

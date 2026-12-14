@@ -5,11 +5,12 @@ export const supplies = { gift: '圣诞礼盒', stocking: '圣诞袜', fish: '�
 const lanes = [-1, 0, 1]
 const different = (lane) => (lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0)
 
-// Each stretch has a safe trail of pickups leading to its delivery ring.
+// Each stretch leads to a ring. Later stretches require jumps along the trail.
 // Longitudinal positions stay in world units as the speed increases.
 export class FlightRun {
   id = 'flight'
   phase = 'ready'
+  readyTime = 0
   time = 0
   distance = 0
   lane = 0
@@ -57,6 +58,7 @@ export class FlightRun {
         if (n > 1 && i === 1) add(outside[1 - side], z + 24, 'ice')
       }
     }
+    if (n >= 2) add(this.path, 40, 'ice')
     add(this.path, 100, 'ring')
   }
   get nextLane() {
@@ -143,6 +145,11 @@ export class FlightRun {
     game.sync()
   }
   step(dt) {
+    if (this.phase === 'ready') {
+      this.readyTime += dt
+      this.time += dt
+      return
+    }
     if (this.phase !== 'running') return
     this.time += dt
     if (this.feedback && this.time >= this.until) {
@@ -157,7 +164,7 @@ export class FlightRun {
       this.jump = Math.sin((Math.PI * this.jumpTime) / 0.98)
     }
     const previous = this.distance
-    this.distance += dt * (Math.min(21, 14 + this.time * 0.225) + this.dash * 3)
+    this.distance += dt * (Math.min(36, 22 + (this.time - this.readyTime) * 1.1) + this.dash * 4)
     const oldLane = this.lane
     this.lane += clamp(this.target - this.lane, -dt * 4.8, dt * 4.8)
     this.bank += (clamp((this.target - this.lane) * 1.9, -1, 1) - this.bank) * (1 - Math.exp(-dt * 10))
