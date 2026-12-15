@@ -1,9 +1,9 @@
 import { showPicker, showProgress } from './launcher'
 import './launcher.css'
 import iso from './art/cover-iso.webp?inline'
-import classic from './art/cover-classic.webp?inline'
+import three from './art/cover-three.webp?inline'
 
-const images = { iso, classic }
+const images = { iso, three }
 const packs = __XMAS_PACKS__
 const cache = new Map()
 const host = document.createElement('div')
@@ -84,7 +84,7 @@ function moduleUrl(bytes) {
 
 async function prepare(style, progress) {
   if (!__RELEASE__) {
-    const game = style === 'iso' ? await import('./iso-entry') : await import('./classic-entry')
+    const game = style === 'iso' ? await import('./iso-entry') : await import('./three-entry')
     progress.ready()
     return game
   }

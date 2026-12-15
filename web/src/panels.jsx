@@ -168,18 +168,28 @@ const chapters = [
     ],
   },
   {
+    title: '沿街拜访',
+    img: 'bakery',
+    caption: '循着肉桂香，走进姜饼面包房。',
+    tips: [
+      ['姜饼面包房 · 4', '到柜台用鱼饼和圣诞袜换礼物。在烤箱边看准金色区域出炉，再去糖果罐领取每日惊喜。'],
+      ['雪松邮局 · 5', '帮邮差把金星邀请信送到面包房柜台，也可以制作自己的明信片，盖上纪念邮戳。'],
+      ['蓝拱礼堂 · 6', '换上喜欢的礼服，演奏风琴。走进舞池，邀请居民一起跳舞。'],
+    ],
+  },
+  {
     title: '漫游手记',
     img: 'snow',
     caption: '收集八件纪念品，点亮你的圣诞夜。',
     tips: [
-      ['走近细节', '用滚轮、双指或下方滑杆缩放，拖动画面环顾。按 + 和 − 也可以缩放。'],
+      ['走近细节', '滚轮、双指或下方滑杆缩放。2.5D 放大后拖动平移，3D 拖动转动镜头，Q / R 左右环视。'],
       ['自由漫步', '点居民或物件，走近后互动。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
-      ['随时查看', '按 B 打开背包，选「角色」换装。数字键 1、2、3 切换场景，M 静音，Esc 返回。'],
+      ['随时查看', '按 B 打开背包，选「角色」换装。数字键 1 至 6 切换场景，M 静音，Esc 返回。'],
     ],
   },
 ]
 function Guide({ page, turn, game }) {
-  const ch = game.classic && page === 0 ? { ...chapters[0], title: '雪夜来客' } : chapters[page]
+  const ch = chapters[page]
   return (
     <div className="spread">
       <div className="page left-page">
@@ -292,7 +302,7 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
             <Trophy size={17} />
             飞行最高分 {bag.best}　·　已投喂 {bag.fed} 次
           </small>
-          {game.tour.letter === 'out' && game.isometric && game.scene === 'snow' ? (
+          {game.tour.letter === 'out' && game.exploring && game.scene === 'snow' ? (
             <button
               className="letter-task"
               onClick={() => {

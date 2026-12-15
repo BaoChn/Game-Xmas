@@ -4,18 +4,15 @@ import { drawFlight } from './flightFallback'
 import { art } from './art'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { makeSleigh } from './sleigh'
-import { makeWinter } from './winter'
 import { makeParlor } from './parlor'
 import { makeTable } from './table'
-import { drawFallback } from './fallback'
+import { drawGlobe } from './fallback'
 import { W, H } from './data'
-import { Scenery, moving } from './lighting'
+import { Scenery } from './lighting'
 
 // A shared reference plane at Z=0 keeps saved ornaments and keyboard positions
 // compatible with the Canvas fallback. The camera moves perpendicular to it.
 const scenes = {
-  snow: { build: makeWinter, horizon: 505, focal: 1490, ambient: 0.1 },
   room: { build: makeParlor, horizon: 360, focal: 1200, ambient: 0.25 },
   globe: { build: makeTable, horizon: 390, focal: 1400, ambient: 0.55 },
 }
@@ -67,36 +64,35 @@ export class Objects {
     this.current = scene
     this.quality = quality
     this.anchors = {}
-    if (exploring) {
-      this.canvas.hidden = false
-      this.canvas.style.visibility = 'visible'
-      return
-    }
+    this.active = null
+    this.viewport = null
+    this.canvas.hidden = false
+    if (exploring || !scenes[scene]) return
     if (!this.renderer) {
+      // Tree editing uses a background image and the FX layer alone.
       this.canvas.hidden = scene === 'room'
-      const globe = scene === 'globe'
-      this.w = globe ? 1.2 : 1.16
-      this.h = globe ? 1.2 : 0.46
-      const density = (globe ? 700 : 410) * [0.6, 1, 1.5][quality]
-      this.canvas.width = this.w * density
-      this.canvas.height = this.h * density
+      if (scene === 'globe') this.canvas.width = this.canvas.height = 840 * [0.6, 1, 1.5][quality]
       return
     }
-    if (!this.cache[scene]) {
-      this.cache[scene] = buildScene(scene, this.env.texture)
-      if (scene === 'snow') {
-        this.santa = makeSleigh()
-        moving(this.santa.object)
-        this.cache.snow.scene.add(this.santa.object)
-      }
-    }
-    this.active = this.cache[scene]
+    this.active = this.cache[scene] ??= buildScene(scene, this.env.texture)
   }
 
   lens(game) {
-    const { horizon, focal } = scenes[this.current]
     const { visibleWidth: w, visibleHeight: h, left, top, center, zoom } = game
     const { camera, canvas } = this
+    canvas.hidden = false
+    Object.assign(canvas.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px' })
+    if (!this.renderer) {
+      const sizes = game.mini ? [920, 1440, 1920] : [960, 1600, 2304]
+      const ratio = Math.min(game.mini ? 1.4 : 1.6, sizes[this.quality] / Math.max(game.lastW, game.lastH))
+      const width = Math.round(game.lastW * ratio)
+      const height = Math.round(game.lastH * ratio)
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+      }
+      return
+    }
     const ratio = [0.65, 1, 1.4][this.quality]
     const density = Math.min(
       window.devicePixelRatio * ratio,
@@ -105,11 +101,14 @@ export class Objects {
     const width = Math.round(w * game.scale * density),
       height = Math.round(h * game.scale * density)
     if (canvas.width !== width || canvas.height !== height) this.renderer.setSize(width, height, false)
-    Object.assign(canvas.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px' })
-    const fixed = game.edit || game.mini
+    // Tours and mini-games supply their own camera after the viewport is resized.
+    const view = scenes[this.current]
+    if (game.exploring || game.mini || !view) return
+    const { horizon, focal } = view
+    const fixed = game.edit
     const lateral = fixed ? 0 : game.look + (center[0] - W / 2) * 0.14
     const vertical = fixed ? 0 : (center[1] - H / 2) * 0.12
-    const approach = fixed ? 0 : ((this.current === 'room' ? 0.09 : 0.22) * zoom) / 100
+    const approach = fixed ? 0 : (0.22 * zoom) / 100
     const distance = focal * (1 - approach)
     camera.position.set(W / 2 + lateral, -horizon - vertical, distance)
     camera.fov = (2 * Math.atan(H / (2 * distance)) * 180) / Math.PI
@@ -143,40 +142,10 @@ export class Objects {
     }
   }
 
-  // Place flying objects on a plane nearer to the eye than the eaves.
-  airborne(o, x, y, size, z = 390) {
-    const c = this.camera.position
-    const f = (c.z - z) / c.z
-    o.position.set(c.x + (x - c.x) * f, c.y + (-y - c.y) * f, z)
-    o.scale.setScalar(f * size)
-  }
-
-  passBy(game) {
-    const { sleigh: s, t } = game
-    this.santa.object.visible = s.active
-    if (s.active) {
-      this.airborne(this.santa.object, s.x, s.y, s.size)
-      this.santa.object.lookAt(this.camera.position)
-      this.santa.update(t)
-    }
-  }
   play(game, photo) {
     const { canvas, renderer } = this
     const { lastW: w, lastH: h, mini } = game
-    Object.assign(canvas.style, {
-      visibility: 'visible',
-      width: game.visibleWidth + 'px',
-      height: game.visibleHeight + 'px',
-      left: game.left + 'px',
-      top: game.top + 'px',
-    })
-    canvas.hidden = false
     if (!renderer) {
-      const ratio = Math.min(1.4, [920, 1440, 1920][this.quality] / Math.max(w, h))
-      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-        canvas.width = Math.round(w * ratio)
-        canvas.height = Math.round(h * ratio)
-      }
       if (mini.id === 'flight') return drawFlight(canvas, mini)
       if (mini.id === 'snowman') return drawWorkshop(canvas, game)
       if (!this.catImage) {
@@ -197,7 +166,6 @@ export class Objects {
       )
       return
     }
-    this.lens(game)
     if (mini.id === 'flight') {
       if (!this.cache.flight) {
         const scene = new T.Scene()
@@ -224,58 +192,28 @@ export class Objects {
     }
   }
   draw(game, photo) {
+    if (this.renderer || game.mini || game.exploring) this.lens(game)
     if (game.mini) return this.play(game, photo)
-    if (game.isometric) {
-      if (this.renderer) this.lens(game)
-      else {
-        const ratio = Math.min(1.6, [960, 1600, 2304][this.quality] / Math.max(game.lastW, game.lastH))
-        const w = Math.round(game.lastW * ratio),
-          h = Math.round(game.lastH * ratio)
-        if (this.canvas.width !== w || this.canvas.height !== h) {
-          this.canvas.width = w
-          this.canvas.height = h
-        }
-        Object.assign(this.canvas.style, {
-          width: game.visibleWidth + 'px',
-          height: game.visibleHeight + 'px',
-          left: game.left + 'px',
-          top: game.top + 'px',
-        })
-      }
-      return game.tour.draw(game.delta)
-    }
+    if (game.exploring) return game.tour.draw(game.delta)
     if (!this.renderer) {
-      const { orb, sleigh: s, t, energy, angle } = game
-      const globe = this.current === 'globe'
-      this.canvas.style.visibility = globe || s?.active ? '' : 'hidden'
-      if (this.current === 'room') {
-        this.anchors.cat = game.cat.projected.slice(0, 2)
-        return
-      }
-      if (!globe && !s?.active) return
-      const size = globe ? 696 * orb.size : s.size
-      const w = size * this.w,
-        h = size * this.h
+      if (this.current !== 'globe') return
+      const size = 696 * 1.2 * game.orb.size
       Object.assign(this.canvas.style, {
-        width: w + 'px',
-        height: h + 'px',
-        left: (globe ? 836 : s.x) - w / 2 + 'px',
-        top: (globe ? orb.cy : s.y) - h / 2 + 'px',
+        width: size + 'px',
+        height: size + 'px',
+        left: W / 2 - size / 2 + 'px',
+        top: game.orb.cy - size / 2 + 'px',
       })
-      drawFallback(this.canvas, this.current, t, energy, angle)
-      return
+      return drawGlobe(this.canvas, game.t, game.energy, game.angle)
     }
-    this.lens(game)
     const { scene, anchors, update } = this.active
     update(game, photo, game.orb.size)
-    if (this.current === 'snow') this.passBy(game)
     if (this.current === 'globe') this.renderer.render(scene, this.camera)
     else this.scenery.draw(this.renderer, scene, this.camera, game, this.active.revision?.() || 0)
     for (const [name, node] of Object.entries(anchors)) {
       if (!node.visible) delete this.anchors[name]
       else this.anchors[name] = this.project(node)
     }
-    if (game.exploring) game.tour.draw(game.delta)
   }
 
   dispose() {

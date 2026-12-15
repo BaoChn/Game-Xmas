@@ -243,6 +243,10 @@ button.sign:active {
   transform: scale(0.96);
 }
 .map {
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   position: absolute;
   left: 7%;
   top: 105%;
@@ -250,7 +254,7 @@ button.sign:active {
   border-radius: 15px;
   display: grid;
   gap: 4px;
-  width: max(93%, 215px);
+  width: max(93%, 227px);
   animation: reveal 0.18s ease;
 }
 @keyframes reveal {

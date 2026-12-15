@@ -2,11 +2,11 @@ import React, { useRef } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
 import './styleSwitch.css'
 
-const names = { iso: '2.5D 等轴小镇', classic: '3D 沉浸雪夜' }
+const names = { iso: '2.5D 等轴小镇', three: '3D 漫游小镇' }
 
 export function StyleSwitch({ style, request, pause }) {
   const dialog = useRef(null)
-  const target = style === 'iso' ? 'classic' : 'iso'
+  const target = style === 'iso' ? 'three' : 'iso'
 
   function open() {
     dialog.current.showModal()

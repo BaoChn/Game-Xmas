@@ -1,3 +1,4 @@
+import { carol } from './carol'
 import { defaults } from './data'
 
 // Original 6/8 waltz. Each bar has a chord and up to six eighth-note pitches
@@ -276,6 +277,15 @@ export class ChristmasAudio {
     }
   }
 
+  organ(beat) {
+    if (!this.ctx || this.settings.muted || !this.settings.effects || document.hidden) return
+    const note = carol[beat % carol.length]
+    const t = this.ctx.currentTime
+    this.tone(this.effects, t, pitch(note), 0.11, 0.65, this.felt, 0.04)
+    this.tone(this.effects, t, pitch(note + 12), 0.027, 0.48, this.felt, 0.03)
+    if (beat % 3 === 0) this.tone(this.effects, t, pitch(note - 24), 0.1, 1.2, this.felt, 0.05)
+  }
+
   play(name) {
     if (!this.ctx || this.settings.muted || !this.settings.effects || document.hidden) return
     const t = this.ctx.currentTime
@@ -340,16 +350,16 @@ export class ChristmasAudio {
         this.tone(fx, t, 780, 0.076, 0.42, undefined, 0.02, 205)
         break
       case 'roll':
-        for (let i=0;i<5;i++) noise(.125*i,570+150*i,.095,.27,.056)
+        for (let i = 0; i < 5; i++) noise(0.125 * i, 570 + 150 * i, 0.095, 0.27, 0.056)
         break
       case 'pack':
-        noise(0, 680, .24, .24, .012)
-        this.tone(fx,t,172,.14,.164,this.felt,.011,84)
-        this.chime(fx,t+.084,86,.081,.65)
+        noise(0, 680, 0.24, 0.24, 0.012)
+        this.tone(fx, t, 172, 0.14, 0.164, this.felt, 0.011, 84)
+        this.chime(fx, t + 0.084, 86, 0.081, 0.65)
         break
       case 'lamp':
-        noise(0,2800,.11,.079,.003)
-        this.chime(fx,t+.04,91,.084,.61)
+        noise(0, 2800, 0.11, 0.079, 0.003)
+        this.chime(fx, t + 0.04, 91, 0.084, 0.61)
         break
       case 'snowman':
         this.tone(fx, t, 344, 0.11, 0.23, this.felt, 0.023, 571)

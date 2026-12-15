@@ -2,6 +2,8 @@ import * as T from 'three'
 import { makeVillage } from './village'
 import { makeSquare } from './square'
 import { makeIsland } from './island'
+import { makeShop } from './shops'
+import { makeHall } from './hall'
 import { makeInterior } from './interior'
 
 // x,z in model units. A building's interaction point is on the pavement,
@@ -59,9 +61,11 @@ export const residents = [
   ['junior', '精灵皮普', [5.2, 1.35], [5.2, -1.72], 0, 1, 1],
 ]
 
-export function makeMap(room) {
+export function makeMap(id) {
   const scene = new T.Scene()
-  if (room) return { scene, ...makeInterior(scene) }
+  if (id === 'room') return { scene, ...makeInterior(scene) }
+  if (id === 'arch') return { scene, ...makeHall(scene) }
+  if (id === 'post' || id === 'bakery') return { scene, ...makeShop(scene, id) }
   const sky = new T.HemisphereLight(0xb9d4ff, 0x9593cf, 1.03)
   const sun = new T.DirectionalLight(0xffebdd, 1.39)
   const rim = new T.DirectionalLight(0x86c0ff, 0.78)
@@ -89,20 +93,4 @@ export function makeMap(room) {
       square(game)
     },
   }
-}
-
-export const frameFor = (room) =>
-  room ? { width: 29.4, height: 28.7, mid: -0.9 } : { width: 44.8, height: 40.3, mid: -0.84 }
-export const isoPoint = (x, y, z) => [(x - z) * Math.SQRT1_2, (x + z) / 2 - y * Math.SQRT1_2]
-export function placeCamera(camera, cx, cy, width, height) {
-  camera.left = -width / 2
-  camera.right = width / 2
-  camera.top = height / 2
-  camera.bottom = -height / 2
-  camera.updateProjectionMatrix()
-  const x = cx * Math.SQRT1_2 + cy,
-    z = cy - cx * Math.SQRT1_2
-  camera.position.set(x + 40, Math.SQRT2 * 40, z + 40)
-  camera.lookAt(x, 0, z)
-  camera.updateMatrixWorld()
 }

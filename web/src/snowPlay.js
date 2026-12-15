@@ -1,13 +1,12 @@
 import { clamp } from './data.js'
 
 export const lanterns = {
-  leftLamp: [618, 684, '左路灯'],
-  rightLamp: [1368, 687, '右路灯'],
-  leftWall: [874, 525, '左壁灯'],
-  rightWall: [1120, 525, '右壁灯'],
+  leftLamp: '左路灯',
+  rightLamp: '右路灯',
+  leftWall: '左壁灯',
+  rightWall: '右壁灯',
 }
 
-export const snowySpot = [435, 715]
 export const costumes = {
   hat: ['绒球帽', '小熊帽', '礼帽'],
   scarf: ['松绿', '莓红', '冰蓝'],

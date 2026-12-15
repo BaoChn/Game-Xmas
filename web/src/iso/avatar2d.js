@@ -34,7 +34,7 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   const direction = sin(yaw - PI / 4)
   const front = cos(yaw - PI / 4)
   const showFace = front > -0.18
-  const moving = min(speed / 1.38, 1)
+  const moving = min(speed / 1.1, 1)
   const cycle = (2 * PI * stride) / 1.56
   const swing = air ? 0.72 : sin(cycle) * moving
   const bob = air ? 0 : cos(2 * cycle) * moving * 3
@@ -44,8 +44,8 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   c.scale(scale, scale)
   c.lineJoin = 'round'
   c.lineCap = 'round'
-  c.strokeStyle = '#fff19d'
-  c.lineWidth = max(10, 3.5 / scale)
+  c.strokeStyle = '#ffe6a6'
+  c.lineWidth = max(8.7, 3.5 / scale)
   let outline = hero
   function paint(color, shape) {
     if (outline) {
@@ -76,6 +76,23 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     return light
   }
 
+  // Small NPCs share the silhouettes; reserve shading for near views.
+  function rounded(color, x, y, r, shadow = '#421427') {
+    if (outline || height < 54) return color
+    const tone = c.createRadialGradient(x - r * 0.24, y - r * 0.35, 0, x, y, r)
+    tone.addColorStop(0, color)
+    tone.addColorStop(0.62, color)
+    tone.addColorStop(1, shadow)
+    return tone
+  }
+  function fold(base, y, h) {
+    if (outline || height < 54) return base
+    const g = c.createLinearGradient(0, y, 0, y + h)
+    g.addColorStop(0, base)
+    g.addColorStop(0.38, base)
+    g.addColorStop(1, '#50243a')
+    return g
+  }
   function legs(s) {
     const shift = direction * swing * s * 23
     const lift = air ? 10 + s * 5 : 13 * moving * max(0, s * cos(cycle)) ** 2
@@ -85,10 +102,11 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     bar(trousers, -10, -55, 20, 40 - lift, 8)
     if (outfit === 1) bar(red, -10, -36, 20, 6)
     c.translate(shift * 0.28, -lift - bob)
-    bar(shoe, -12, -26, 24, 24, 6)
+    bar(shoe, -12, -26, 24, 24, 7)
     bar(outfit === 0 ? '#613343' : cuff, -13, -26, 26, 5)
-    oval(shoe, 4 * direction, -10, 13.5, 10)
-    bar('#281828', -13 + direction * 4, -7, 26, 7)
+    oval(rounded(shoe, 4 * direction, -10, 15, '#2a1424'), 4 * direction, -10, 13.5, 10)
+    bar('#78472d', -13 + direction * 4, -7, 26, 5, 2)
+    bar('#281828', -13 + direction * 4, -5, 26, 5, 2)
     c.restore()
   }
   function arm(s) {
@@ -96,18 +114,22 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     c.translate(25 * s, -85)
     const hello = s === 1 ? min(1, wave) : 0
     c.rotate(-s * (0.24 + (air ? 1.02 : 0) + hello * 2.1) + direction * swing * s * 0.6)
-    bar(coat, -11, -7, 22, 36, 10)
-    oval(glove, 0, 35, 10, 12)
-    oval(glove, -s * 7, 33, 5)
-    bar(cuff, -12, 20, 24, 9)
+    bar(fold(coat, -6, 57), -11, -7, 22, 36, 10)
+    oval(rounded(glove, 0, 36, 14), 0, 36, 10, 12)
+    for (let j = -1; j <= 1; j++) oval(glove, 4 * j, 43, 3.8, 3.7)
+    oval(glove, -s * 7, 35, 5, 6, -s * 0.36)
+    bar(fold(cuff, 20, 14), -12, 20, 24, 10, 5)
     c.restore()
   }
   function jacket() {
     const width = female && outfit !== 5 ? 35 : 31
     c.save()
     c.scale(width / 31, 1)
-    paint(coat, path('M-20 -96Q-31 -70 -31 -49Q-31 -43 -25 -43H25Q31 -43 31 -49Q31 -72 20 -96Z'))
-    bar(cuff, -31, -51, 62, 9)
+    paint(
+      fold(coat, -86, 75),
+      path('M-20 -96Q-31 -70 -31 -49Q-31 -43 -25 -43H25Q31 -43 31 -49Q31 -72 20 -96Z'),
+    )
+    bar(fold(cuff, -51, 14), -31, -51, 62, 9)
     if (outfit <= 1 || outfit === 4) bar(ink, -30, -66, 60, outfit === 4 ? 5 : 10)
     if (outfit === 3) bar(milk, -31, -67, 62, 7)
     c.restore()
@@ -115,10 +137,13 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     c.save()
     c.translate(17 * direction, 0)
     c.scale(1 - 0.45 * abs(direction), 1)
+    bar(outfit === 3 ? red : outfit === 5 ? glove : cuff, -23, -96, 46, 10, 5)
     if (outfit <= 1) {
       bar(cuff, -4, -91, 8, 25)
+      for (const s of sides) oval(cuff, s * 12, -89, 11, 5, -s * 0.51)
       bar(gold, -8, -68, 16, 14)
       bar(brown, -4, -65, 8, 8, 2)
+      bar(gold, 0, -62, 7, 2, 1)
       oval(gold, 0, -74, 3)
     } else if (outfit === 2) {
       for (const s of sides) for (const y of [-73, -60]) oval(gold, 8 * s, y, 3)
@@ -128,6 +153,7 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
       oval(gold, 24, -59, 2.8)
     } else if (outfit === 3) {
       bar(milk, -20, -83, 40, 34, 8)
+      bar('#efdbb9', -11, -65, 22, 10)
       oval(red, 7, -85, 5, 10, 0.6)
     } else if (outfit === 4) {
       for (const s of sides) oval(cuff, s * 7, -82, 9, 6, s * 0.35)
@@ -141,9 +167,12 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   }
   function hat() {
     if (outfit === 0) {
-      paint(red, path('M-40 -27Q-36 -59 3 -63Q39 -67 49 -39L36 -36Q33 -45 27 -43L40 -26Z'))
-      bar(milk, -44, -40, 88, 17, 8)
-      oval(milk, 47, -37, 13)
+      paint(
+        rounded(red, 4, -52, 54, '#8d1332'),
+        path('M-40 -27Q-36 -59 3 -63Q39 -67 49 -39L36 -36Q33 -45 27 -43L40 -26Z'),
+      )
+      bar(fold(milk, -40, 25), -44, -40, 88, 17, 8)
+      oval(rounded(milk, 47, -37, 14, '#d5bfad'), 47, -37, 13)
     } else if (outfit === 1) {
       paint(coat, path('M-41 -30Q-12 -55 -26 -69Q17 -63 41 -30Z'))
       oval(gold, -25, -64, 8)
@@ -178,7 +207,8 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     oval(hairColor, 0, -2, 46, 44)
     for (const s of sides) {
       if (female) {
-        oval(hairColor, 42 * s, 9, 13, 21, -s * 0.14)
+        oval(rounded(hairColor, 40 * s, 10, 24), 42 * s, 9, 13, 21, -s * 0.14)
+        if (hair !== 2) oval(rounded(hairColor, s * 44, 30, 18), s * 44, 29, 13, 15, -s * 0.23)
         if (hair !== 2) bar(red, s * 43 - 9, 15, 18, 6)
       }
       oval(skin, 42 * s, 5, 7, 8)
@@ -188,33 +218,42 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
       c.save()
       c.translate(direction * 18, 0)
       c.scale(1 - 0.27 * abs(direction), 1)
-      oval('#ed926d', 0, 0, 44, 41)
-      oval(shade(skin, 0, 0, 46), 0, -1, 44, 40)
+      oval(rounded(skin, 0, -4, 46, '#cd7553'), 0, -1, 44, 40)
       if (beard) {
-        oval(hairColor, 0, 26, 37, 23)
-        for (let i = -2; i <= 2; i++) oval(hairColor, 13 * i, 39 - i * i * 3, 14, 13)
-      }
-      for (const s of sides) {
-        oval('#ee756a', s * 25, 10, 6, 4)
-        oval('#251b32', s * 16, 3, 3.7, 5.3)
-        oval(milk, s * 16 - 1, 1, 1.25)
-        if (beard) {
-          oval(hairColor, s * 16, -7, 8, 3, s * 0.13)
-          oval(milk, s * 13, 17, 15, 6, -s * 0.25)
+        oval(hairColor, 0, 26, 35, 22)
+        for (let i = -2; i <= 2; i++) {
+          const x = i * 12.6,
+            y = 35 - i * i * 3
+          oval(rounded(hairColor, x, y, 27, '#a88076'), x, y, 11, 16, 0.54 * i)
         }
       }
-      oval(beard ? '#ee705e' : '#fc9778', 0, 10, beard ? 7 : 3, beard ? 6 : 2)
+      for (const s of sides) {
+        const x = s * 16.5
+        oval(shade('#ed796d', 26 * s, 8, 10), s * 26, 8, 9, 5)
+        oval('#221327', x, 0, 4.9, 6.25)
+        oval('#663a3b', x, 3.5, 3, 1.65)
+        oval(milk, x - 1.4, -2.2, 1.4, 1.7)
+        oval('#f1af6a', x + 1, 2.75, 0.62)
+        oval(beard ? hairColor : '#704127', x, -11, beard ? 7 : 5, beard ? 2.6 : 1, s * 0.14)
+        if (beard) {
+          c.save()
+          c.scale(s, 1)
+          paint(fold(milk, 11, 14), path('M0 11C7 3 18 21 29 12C25 25 5 21 0 11'))
+          c.restore()
+        }
+      }
+      oval(beard ? '#f77965' : '#ef9273', 0, 7, beard ? 7 : 3, beard ? 6 : 2.35)
       c.save()
-      if (beard) c.translate(0, 6)
+      c.translate(0, beard ? 1 : -3)
       paint('#783835', path('M-6 16Q0 20 6 16Q0 26 -6 16'))
       c.restore()
       c.restore()
     }
-    if (!showFace) oval(hairColor, 0, 0, 45, 42)
+    if (!showFace) oval(rounded(hairColor, 0, -4, 49), 0, 0, 45, 42)
     else if (!hair) {
       for (let i = -2; i <= 2; i++) oval(hairColor, i * 14, -23 - i * i * 0.4, 11, 10)
     } else if (hair === 2) {
-      for (let i = -1; i <= 1; i++) oval(hairColor, i * 22, -25, 16, 13)
+      for (let i = -2; i <= 2; i++) oval(hairColor, i * 13, -24, 10, 11, -0.18)
     } else {
       const split = hair === 1 ? 0 : 9
       for (const s of sides) oval(hairColor, split + s * 19, -23, 24 - s * split * 0.55, 10, s * 0.49)

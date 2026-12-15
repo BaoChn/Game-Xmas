@@ -1,9 +1,11 @@
 import { mountGame } from './main'
-import { Tour } from './iso/tour'
-import transit from './art/transit.webp'
-import town from './art/town.webp'
+import { MapView } from './iso/view'
 import lodge from './art/lodge.webp'
+import town from './art/town.webp'
+import bakery from './art/bakery.webp'
+import post from './art/post.webp'
+import arch from './art/arch.webp'
 
 export function mount(request) {
-  return mountGame('iso', request, Tour, { town, lodge, transit })
+  return mountGame('iso', request, MapView, { lodge, town, bakery, post, arch })
 }

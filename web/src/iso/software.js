@@ -5,7 +5,6 @@ import { spriteBoxes } from '../data'
 import { drawLittleSnow } from '../snowFallback'
 import { drawHouseCat } from '../visit'
 import { drawAvatar } from './avatar2d'
-import { frameFor, isoPoint } from './map'
 
 function image(source) {
   const img = new Image()
@@ -41,7 +40,7 @@ function figure(c, p, scale, walker, x, y, z, look, motion) {
 
 function town(c, p, scale, { game, map, walker, spots }) {
   map.transit ??= image(art.transit)
-  drawTransit(c, p, scale, map, map.transit, frameFor(false), game.t)
+  drawTransit(c, p, scale, map, map.transit, map.frame, game.t)
   // These bulbs are on in the plate. Darken only the switched-off panes.
   for (const {
     id,
@@ -76,10 +75,6 @@ function town(c, p, scale, { game, map, walker, spots }) {
       Math.min(1, game.wave / 1.2),
     )
   if (game.magic > 0) glow(c, ...p(0, 7.8, 0), scale * (1.4 + 0.53 * Math.sin(game.t * 5)), '#fff3a5da')
-  for (const { actor, spot, state } of map.people) {
-    const { x, y, z } = actor.object.position
-    figure(c, p, scale, walker, x, y, z, spot.look, state)
-  }
 }
 
 // Project the frame's actual corners, so replacing its photo or moving the
@@ -138,7 +133,7 @@ function lodge(c, p, scale, { game, map }) {
       oval(c, x - 0.05 * scale, y - 0.07 * scale, scale * 0.048, scale * 0.048, '#fff6ca')
     }
   }
-  const toy = nodes.cat?.children.find((o) => o.visible && o.isGroup && o.scale.x > 1)
+  const toy = map.pet
   if (toy && cat) {
     const pos = new Vector3().setFromMatrixPosition(toy.matrixWorld)
     const [x, y] = p(pos.x, pos.y, pos.z)
@@ -149,14 +144,12 @@ function lodge(c, p, scale, { game, map }) {
 }
 
 export function paintDiorama(canvas, tour) {
+  const { map, walker: w, view, game } = tour
   const {
-    map,
-    walker: w,
-    center: [cx, cy],
     span,
-    game,
-  } = tour
-  // Raycasts still use the live 3D transforms even without renderer.render().
+    center: [cx, cy],
+    frame,
+  } = view
   map.scene.updateMatrixWorld()
   const c = canvas.getContext('2d')
   const sx = canvas.width / span[0],
@@ -164,17 +157,30 @@ export function paintDiorama(canvas, tour) {
   const ox = canvas.width * 0.5 - sx * cx,
     oy = canvas.height * 0.5 - sy * cy
   function project(x, y, z) {
-    const [u, v] = isoPoint(x, y, z)
-    return [ox + u * sx, oy + v * sy]
+    const v = tour.vector.set(x, y, z).project(view.camera)
+    return [((v.x + 1) * canvas.width) / 2, ((1 - v.y) * canvas.height) / 2]
   }
   c.save()
   c.drawImage(map.sky, 0, 0, canvas.width, canvas.height)
-  const { width, height, mid } = frameFor(map.room)
-  const plate = (map.plate ??= image(map.room ? art.lodge : art.town))
+  const { width, height, mid } = frame
+  map.frame = frame
+  map.perspective = view.camera.isPerspectiveCamera
+  const plate = (map.plate ??= image(art[map.id === 'snow' ? 'town' : map.id === 'room' ? 'lodge' : map.id]))
   if (plate.naturalWidth)
     c.drawImage(plate, ox - width * sx * 0.5, oy + (mid - height * 0.5) * sy, width * sx, height * sy)
-  if (map.room) lodge(c, project, sy, tour)
-  else town(c, project, sy, tour)
+  if (map.id === 'room') lodge(c, project, sy, tour)
+  else if (!map.room) town(c, project, sy, tour)
+  else if (map.id === 'arch' && (tour.melody || tour.dancing)) {
+    for (let i = 0; i < 9; i++) {
+      const u = game.t * 1.8 + (i * 2 * Math.PI) / 9
+      glow(
+        c,
+        ...project(0.6 + 3 * Math.cos(u), 0.15, 0.6 + 3 * Math.sin(u)),
+        sy * 1.2,
+        i % 2 ? '#ffd760bb' : '#70e9ffd9',
+      )
+    }
+  }
   if (w.goal) {
     const { position, scale } = map.target
     const [x, y] = project(position.x, position.y, position.z)
@@ -185,13 +191,22 @@ export function paintDiorama(canvas, tour) {
     c.strokeStyle = '#ffb42a'
     c.stroke()
   }
-  figure(c, project, sy, w, w.x, w.y, w.z, tour.look, {
-    yaw: w.yaw,
-    speed: w.speed,
-    stride: w.stride,
-    air: w.air,
-    wave: tour.wave,
-    hero: true,
+  const actors = map.people.map(({ actor, spot, state }) => ({ actor, look: spot.look, state }))
+  actors.push({
+    actor: map.hero,
+    look: tour.look,
+    state: { ...map.motion, hero: true, yaw: map.hero.object.rotation.y },
   })
+  for (const { actor, look, state } of actors.sort(
+    (a, b) =>
+      b.actor.object.position.distanceToSquared(view.camera.position) -
+      a.actor.object.position.distanceToSquared(view.camera.position),
+  )) {
+    const { x, y, z } = actor.object.position
+    const scale = view.camera.isPerspectiveCamera
+      ? (sy * (map.room ? 34 : 54)) / actor.object.position.distanceTo(view.camera.position)
+      : sy
+    figure(c, project, scale, w, x, y, z, look, { ...state, yaw: state.yaw + Math.PI / 4 - view.heading })
+  }
   c.restore()
 }

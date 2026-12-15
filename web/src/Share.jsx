@@ -32,7 +32,7 @@ function drawPortrait(c, photo, game) {
 
 async function capture(game, signal) {
   const { objects, root, world } = game
-  const backdrop = !objects.renderer && !game.mini && !game.isometric
+  const backdrop = !objects.renderer && !game.mini && !game.exploring
   const portrait = backdrop && world.querySelector('.portrait')
   if (backdrop) {
     const image = new Image()

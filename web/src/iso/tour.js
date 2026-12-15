@@ -3,7 +3,7 @@ import { read, save, clamp } from '../data'
 import { makePerson, wardrobe } from './people'
 import { moving } from '../lighting'
 import { Walker } from './walk'
-import { makeMap, isoPoint, frameFor, placeCamera, residents } from './map'
+import { makeMap, residents } from './map'
 import { nightSky } from './sky'
 import { visit, choose } from './visits'
 import { paintDiorama } from './software'
@@ -33,7 +33,7 @@ function citizen(scene, [id, name, from, to, gender, hair, outfit], i) {
   const state = { yaw: 0.72, speed: 0, stride: 0, wave: 0 }
   let elapsed = i * 0.48
   const length = Math.hypot(to[0] - from[0], to[1] - from[1])
-  const duration = length * 1.27
+  const duration = Math.max(1, length * 1.27)
   return {
     spot,
     actor,
@@ -52,18 +52,26 @@ function citizen(scene, [id, name, from, to, gender, hair, outfit], i) {
       const nz = from[1] + (to[1] - from[1]) * q
       const d = Math.hypot(nx - x, nz - z)
       const greet = waiting || Math.hypot(x - walker.x, z - walker.z) < 2
-      const target = greet
-        ? Math.atan2(walker.x - nx, walker.z - nz)
-        : d > 0.00001
-          ? Math.atan2(nx - x, nz - z)
-          : 0.72
+      const dancing = tour.dancing && !waiting
+      const target = dancing
+        ? elapsed * 2.1 + i
+        : greet
+          ? Math.atan2(walker.x - nx, walker.z - nz)
+          : d > 0.00001
+            ? Math.atan2(nx - x, nz - z)
+            : 0.72
       state.yaw +=
         Math.atan2(Math.sin(target - state.yaw), Math.cos(target - state.yaw)) * Math.min(1, dt * 6)
       state.speed = waiting ? 0 : (6 * u * (1 - u) * length) / duration
       state.stride += d
       state.wave = greet ? 1 : 0
       const y = walker.groundAt(nx, nz)
-      actor.object.position.set(nx, y, nz)
+      if (dancing) {
+        state.wave = 0.8
+        state.stride = elapsed * 3.2
+        state.speed = 2.7
+      }
+      actor.object.position.set(nx, y + (dancing ? 0.15 * Math.abs(Math.sin(game.t * 4.1 + i)) : 0), nz)
       actor.object.rotation.y = state.yaw
       shadow.position.set(nx, y + 0.12, nz)
       actor.update(game.t + i, state)
@@ -72,11 +80,26 @@ function citizen(scene, [id, name, from, to, gender, hair, outfit], i) {
   }
 }
 
-function build(room) {
-  const map = makeMap(room)
-  map.room = room
-  map.walker = new Walker(room, map.blocks, room ? [6, 6] : [4.2, 4.2])
-  map.people = (room ? [] : residents).map((r, i) => citizen(map.scene, r, i))
+const guests = [
+  ['host', '领舞者雅拉', [-3.65, 1.2], [-3.65, 3.65], 1, 2, 4],
+  ['guest', '舞伴卢卡', [3.9, -0.95], [3.9, 1.98], 0, 1, 5],
+  ['player', '乐手罗宾', [0.52, -6.83], [2.5, -6.83], 0, 2, 2],
+]
+
+function build(id) {
+  const map = makeMap(id)
+  map.id = id
+  map.room = id !== 'snow'
+  map.walker = new Walker(map.room, map.blocks, map.room ? [5.8, 5.8] : [4.2, 4.2])
+  let people = id === 'snow' ? residents : id === 'arch' ? guests : []
+  if (map.clerk) {
+    const baker = id === 'bakery'
+    people = [
+      ['clerk', baker ? '面包师安娜' : '邮差小松', map.clerk, map.clerk, baker ? 1 : 0, 1, baker ? 3 : 2],
+    ]
+  }
+  map.people = people.map((r, i) => citizen(map.scene, r, i))
+  if (map.clerk) map.people[0].spot.stand = [0, 0]
   map.spots = [...map.spots.map((s) => ({ ...s })), ...map.people.map((p) => p.spot)]
   map.hits = []
   map.scene.traverse((o) => {
@@ -111,6 +134,14 @@ function build(room) {
     'glass',
     'frame',
     'tree',
+    'dance',
+    'organ',
+    'oven',
+    'mailbox',
+    'counter',
+    'sweets',
+    'stamps',
+    'desk',
   ])
   map.live = map.hits.filter((node) => live.has(node.userData.action))
   map.scene.traverse((o) => {
@@ -124,12 +155,14 @@ function build(room) {
 }
 export class Tour {
   maps = {}
-  camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 160)
+  vector = new T.Vector3()
   ray = new T.Raycaster()
   stick = [0, 0]
   wave = 0
-  constructor(game) {
+  constructor(game, View) {
     this.game = game
+    this.view = new View(this)
+    this.camera = this.view.camera
     this.ray.layers.enableAll()
     this.letter = read('letter', '')
     const stored = read('avatar', {})
@@ -142,14 +175,18 @@ export class Tour {
   }
   show(scene) {
     this.close(false)
-    if (scene === 'globe') return
-    const map = (this.map = this.maps[scene] ??= build(scene === 'room'))
+    this.melody = 0
+    this.dancing = false
+    this.wave = 0
+    if (scene === 'globe') return 0
+    this.map = this.maps[scene] ??= build(scene)
     this.changeHero()
-    this.resetView()
-    this.updateCamera(0)
+    return this.view.reset()
   }
   changeHero() {
     const { map } = this
+    if (map.heroLook === this.look) return
+    map.heroLook = this.look
     if (map.hero) {
       map.scene.remove(map.hero.object, map.foot)
       map.hero.dispose()
@@ -173,62 +210,23 @@ export class Tour {
   get walker() {
     return this.map.walker
   }
-  resetView() {
-    this.center = [0, frameFor(this.map.room).mid]
-    this.follow = false
-  }
-  updateCamera(dt) {
-    const { game, walker, map } = this
-    const { width, height, mid } = frameFor(map.room)
-    const aspect = game.root.clientWidth / game.root.clientHeight
-    const h0 = Math.max(height, width / aspect)
-    const h = h0 / (1 + game.zoom * 0.031)
-    const w = h * aspect
-    this.span = [w, h]
-    if (!game.zoom) this.resetView()
-    else if (this.follow) {
-      const target = isoPoint(walker.x, walker.y + 1, walker.z)
-      this.center = this.center.map(
-        (c, i) => c + (target[i] - c) * (Math.abs(target[i] - c) < 0.005 ? 1 : 1 - Math.exp(-dt * 7)),
-      )
-    }
-    this.center[0] = clamp(this.center[0], -width * 0.48, width * 0.48)
-    this.center[1] = mid + clamp(this.center[1] - mid, -height * 0.48, height * 0.48)
-    placeCamera(this.camera, ...this.center, w, h)
-  }
-  zoom(value, point) {
-    const old = this.game.zoom
-    if (value === 0) return this.resetView()
-    const k = 1 - (1 + 0.031 * old) / (1 + 0.031 * value)
-    if (point) {
-      this.follow = false
-      const [x, y] = this.norm(...point)
-      this.center = this.center.map((v, i) => v + [x, y][i] * this.span[i] * k)
-    } else this.follow = true
-  }
-  pan(start, dx, dy) {
-    if (!this.game.zoom) return
-    this.follow = false
-    this.center = [
-      start[0] - (dx * this.span[0]) / this.game.visibleWidth,
-      start[1] - (dy * this.span[1]) / this.game.visibleHeight,
-    ]
-  }
   norm(x, y) {
     const g = this.game
     return [(x - g.left) / g.visibleWidth - 0.5, (y - g.top) / g.visibleHeight - 0.5]
   }
   project(x, y, z) {
-    const [u, v] = isoPoint(x, y, z)
+    const v = this.vector.set(x, y, z).project(this.camera)
     const g = this.game
-    return [
-      g.left + g.visibleWidth * (0.5 + (u - this.center[0]) / this.span[0]),
-      g.top + g.visibleHeight * (0.5 + (v - this.center[1]) / this.span[1]),
-    ]
+    if (v.z > 1 || v.z < -1) return [-1000, -1000]
+    return [g.left + ((1 + v.x) * g.visibleWidth) / 2, g.top + ((1 - v.y) * g.visibleHeight) / 2]
   }
   anchor(spot) {
     const { map, walker } = this
     if (spot.id === 'fire' && this.game.gift) return this.project(-5.82, 0.72, -3.64)
+    if (spot.id === 'cat' && map.pet) {
+      const p = map.pet.getWorldPosition(this.vector)
+      return this.project(p.x, p.y + 0.63, p.z)
+    }
     const node = spot.id === 'train' ? map.train : spot.id === 'sleigh' ? map.sleigh : null
     if (node)
       return this.project(node.position.x, node.position.y + (spot.id === 'train' ? 0.7 : 0), node.position.z)
@@ -251,20 +249,19 @@ export class Tour {
       }
       if (id) return id
     }
-    if (map.sleigh) {
-      const [sx, sy] = this.project(...map.sleigh.position.toArray())
-      const scale = this.game.visibleWidth / this.span[0]
-      if (Math.abs(x - sx) < 3.6 * scale && Math.abs(y - sy) < 1.2 * scale) return 'sleigh'
-    }
-    const [a, b] = [this.center[0] + u * this.span[0], this.center[1] + v * this.span[1]]
-    // Invert the projection on the high terrace first, then on the snow.
-    let gx = b + a * Math.SQRT1_2,
-      gz = b - a * Math.SQRT1_2
-    if (!map.room) {
-      let dh = 0
-      for (let i = 0; i < 6; i++) dh = this.walker.groundAt(gx + dh, gz + dh) * Math.SQRT1_2
-      gx += dh
-      gz += dh
+    // Both camera projections emit a world ray. Solve for its intersection
+    // with the raised pavement, iterating only while crossing a stair slope.
+    const { origin: o, direction: d } = this.ray.ray
+    if (d.y >= -0.0001) return map.room ? 'sparkle' : 'sky'
+    let level = map.room ? 0 : 1.5
+    let gx, gz
+    for (let i = 0; i < 6; i++) {
+      const t = (level - o.y) / d.y
+      gx = o.x + d.x * t
+      gz = o.z + d.z * t
+      const ground = this.walker.groundAt(gx, gz)
+      if (Math.abs(ground - level) < 0.002) break
+      level = ground
     }
     const edge = Math.max(Math.abs(gx), Math.abs(gz))
     return edge > (map.room ? 9.4 : 15.4) ? (map.room ? 'sparkle' : 'sky') : [gx, gz]
@@ -288,7 +285,8 @@ export class Tour {
     const [x, z] = spot.at
     const w = this.walker
     const d = Math.max(0.01, Math.hypot(w.x - x, w.z - z))
-    const stand = spot.person ? [x + ((w.x - x) * 1.15) / d, z + ((w.z - z) * 1.15) / d] : spot.stand
+    const stand =
+      spot.person && !spot.stand ? [x + ((w.x - x) * 1.15) / d, z + ((w.z - z) * 1.15) / d] : spot.stand
     if (!w.walkTo(...stand)) return
     this.pending = spot
     this.follow = true
@@ -339,7 +337,17 @@ export class Tour {
       this.follow = true
     }
     this.wave = Math.max(0, this.wave - dt)
-    const arrived = w.step(dt, (a + b) * Math.SQRT1_2, (b - a) * Math.SQRT1_2)
+    const theta = this.view.heading
+    const cos = Math.cos(theta),
+      sin = Math.sin(theta)
+    const arrived = w.step(dt, a * cos + b * sin, b * cos - a * sin)
+    if (this.melody > 0 || this.dancing) {
+      const beat = Math.floor((8 - this.melody) * 3)
+      this.melody = Math.max(0, this.melody - dt)
+      if (this.lastBeat !== beat) game.audio.organ(beat)
+      this.lastBeat = beat
+      if (this.dancing && !this.melody) this.melody = 8
+    }
     if (arrived && this.pending) {
       const spot = this.pending
       this.pending = null
@@ -351,12 +359,20 @@ export class Tour {
   }
   draw(dt) {
     const { game, map, walker: w } = this
-    this.updateCamera(dt)
+    this.view.update(dt)
     map.update(game)
     for (const node of map.live) moving(node)
-    map.hero.object.position.set(w.x, w.y, w.z)
-    map.hero.object.rotation.y = w.yaw
-    map.hero.update(game.t, { speed: w.speed, stride: w.stride, air: w.air, vy: w.vy, wave: this.wave })
+    const dancing = this.dancing && !w.air && w.speed < 0.1 && !w.goal && !this.prompt
+    map.hero.object.position.set(w.x, w.y + (dancing ? 0.16 * Math.abs(Math.sin(game.t * 4.1)) : 0), w.z)
+    map.hero.object.rotation.y = w.yaw + (dancing ? game.t * 2.1 : 0)
+    const motion = (map.motion = {
+      speed: dancing ? 2.7 : w.speed,
+      stride: dancing ? game.t * 3.2 : w.stride,
+      air: w.air,
+      vy: w.vy,
+      wave: dancing ? 0.84 : this.wave,
+    })
+    map.hero.update(game.t, motion)
     map.foot.position.set(w.x, w.groundAt(w.x, w.z) + 0.13, w.z)
     map.foot.scale.setScalar(w.air ? 0.77 : 1)
     map.target.visible = !!w.goal
@@ -386,7 +402,7 @@ export class Tour {
       const { scenery } = game.objects
       // Avoid building an intermediate framebuffer on every pan.
       if (
-        game.zoom &&
+        (game.zoom || this.view.orbit) &&
         (!scenery.view.equals(this.camera.matrixWorld) ||
           !scenery.projection.equals(this.camera.projectionMatrix)) &&
         map.moving
@@ -395,7 +411,7 @@ export class Tour {
         renderer.render(map.scene, this.camera)
         this.camera.layers.set(0)
       } else scenery.draw(renderer, map.scene, this.camera, game, game.lit)
-      map.moving = game.zoom > 0 && (w.speed > 0 || game.drag?.moved)
+      map.moving = w.speed > 0 || game.drag?.moved || game.keys.has('KeyQ') || game.keys.has('KeyR')
       map.shaded = true
       renderer.shadowMap.enabled = false
     } else paintDiorama(canvas, this)
@@ -406,6 +422,7 @@ export class Tour {
     for (const map of Object.values(this.maps)) {
       map.scene.background?.dispose()
       map.scene.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose()
         o.geometry?.dispose()
         o.shadow?.dispose()
         for (const m of [o.material].flat()) {

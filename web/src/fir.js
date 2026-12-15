@@ -64,13 +64,11 @@ function needleMap() {
   return map
 }
 
-function crown(parent, outside, random) {
+function crown(parent, random) {
   const pos = [],
     colors = [],
     uv = [],
-    indices = [],
-    caps = [],
-    shades = []
+    indices = []
   const tint = new T.Color()
   const addStrip = (a, b, w, axis, shade) => {
     const start = pos.length / 3
@@ -91,30 +89,6 @@ function crown(parent, outside, random) {
     }
     indices.push(start, start + 1, start + 2, start + 1, start + 3, start + 2)
   }
-  // Snow hangs down at the edges of the upper surface, showing the dark needles below.
-  function snow(a, b, w, slope, heading) {
-    const middle = a.clone().lerp(b, 0.5)
-    const geo = new T.SphereGeometry(1, 10, 6)
-    const p = geo.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        y = p.getY(i),
-        z = p.getZ(i)
-      p.setXYZ(
-        i,
-        x * w * (1 + 0.09 * z),
-        y * w * 0.53 + 0.09 * w * sin(z * 6 + x * 4),
-        z * a.distanceTo(b) * 0.57,
-      )
-      const color = new T.Color(0xe7efff).multiplyScalar((0.71 + 0.29 * y) * (0.9 + 0.1 * z))
-      shades.push(color.r, color.g, color.b)
-    }
-    geo
-      .rotateX(slope)
-      .rotateY(heading)
-      .translate(middle.x, middle.y + 9, middle.z)
-    caps.push(geo)
-  }
   for (let level = 0; level <= 13; level++) {
     const h = level / 13
     const r = 18 + 168 * (1 - h) ** 0.94
@@ -124,8 +98,7 @@ function crown(parent, outside, random) {
       const angle = phase + ((j + random() * 0.28) * 2 * PI) / count
       const radius = r * (0.9 + random() * 0.16)
       const rootY = 169 + 315 * h + random() * 16
-      const snowLoad = outside ? Math.max(0, 35 - 19 * level) : 0
-      const drop = (1 - h) * 76 + random() * 17 - 14 * h + snowLoad
+      const drop = (1 - h) * 76 + random() * 17 - 14 * h
       const direction = V(sin(angle), 0, cos(angle)),
         right = V(cos(angle), 0, -sin(angle))
       const bend = (random() - 0.5) * 0.18 * radius
@@ -133,7 +106,7 @@ function crown(parent, outside, random) {
         V(0, rootY - drop * (t + 0.31 * sin(PI * t)) + 3 * t ** 6, 0)
           .addScaledVector(direction, radius * t)
           .addScaledVector(right, bend * t)
-      tint.set(outside ? 0x326355 : 0x337852).lerp(new T.Color(0x73a05b), random() * 0.4)
+      tint.set(0x337852).lerp(new T.Color(0x73a05b), random() * 0.4)
       const width = 13 + radius * 0.065
       const number = 3 + Math.floor(radius / 30)
       const light = 0.77 + 0.53 * random()
@@ -170,11 +143,6 @@ function crown(parent, outside, random) {
         addStrip(sprig, tip, width * 0.45, axis, light * 1.35)
         addStrip(sprig, tip, width * 0.46, V(0, 1, 0), light)
       }
-      if (outside && random() < 0.92 && level < 13) {
-        const a = at(0.31),
-          b = at(1.0)
-        snow(a, b, width * 0.95, Math.atan2(a.y - b.y, radius * 0.62), angle)
-      }
     }
   }
   const foliage = new T.BufferGeometry()
@@ -188,16 +156,9 @@ function crown(parent, outside, random) {
     alphaTest: 0.5,
     side: T.DoubleSide,
     vertexColors: true,
-    emissive: outside ? 0x031311 : 0x051709,
+    emissive: 0x051709,
   })
   parent.add(new T.Mesh(foliage, mat))
-  if (caps.length) {
-    const geo = mergeGeometries(caps)
-    geo.computeVertexNormals()
-    geo.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
-    parent.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })))
-    caps.forEach((g) => g.dispose())
-  }
 }
 
 // Small sculpted items share a vertex-colored material and one draw per batch.
@@ -339,24 +300,23 @@ function garland(parent, random) {
     depthWrite: false,
     transparent: true,
     blending: T.AdditiveBlending,
-    uniforms: { time: { value: 0 }, energy: { value: 0 } },
+    uniforms: { time: { value: 0 } },
     vertexShader: `attribute vec2 corner;
       attribute vec2 bulb;
-      uniform float energy;
       varying vec2 uvLight;
       varying float phase;
       void main() {
         vec4 p=modelViewMatrix*vec4(position,1.);
-        p.xy+=corner*bulb.x*(1.+energy*.5);
+        p.xy+=corner*bulb.x;
         p.z+=2.;
         uvLight=corner;phase=bulb.y;
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader: `uniform float time,energy;
+    fragmentShader: `uniform float time;
       varying vec2 uvLight;
       varying float phase;
       void main(){
-        float b=.82+.18*cos(phase+time*2.7)+energy*.36;
+        float b=.82+.18*cos(phase+time*2.7);
         float r=length(uvLight);
         float light=b*(.68*exp(-4.8*r)+.85*(1.-smoothstep(.055,.115,r)));
         gl_FragColor=vec4(vec3(1.48,.79,.26)*light+vec3(.19,.22,.61)*(1.-smoothstep(.045,.093,r)),1.);
@@ -368,7 +328,6 @@ function garland(parent, random) {
   bulbs.layers.set(1)
   return (game) => {
     material.uniforms.time.value = game.t
-    material.uniforms.energy.value = Math.min(1, (game.magic || 0) * 0.42)
   }
 }
 
@@ -530,26 +489,24 @@ function dressTree(parent) {
   }
 }
 
-export function makeFir(outside = false) {
+export function makeFir() {
   const object = new T.Group()
-  object.userData.action = outside ? 'pine' : 'tree'
+  object.userData.action = 'tree'
   const random = randomSequence()
   const shine = new T.MeshStandardMaterial({ roughness: 0.22, metalness: 0.29, vertexColors: true })
   const wood = new T.MeshLambertMaterial({ vertexColors: true })
   const trunk = sculpt(object, wood)
   trunk.add(new T.CylinderGeometry(6, 14, 525, 12).translate(0, 242, 0), 0x69452b)
-  if (!outside) {
-    const gifts = sculpt(
-      object,
-      new T.MeshStandardMaterial({ roughness: 0.49, metalness: 0.08, vertexColors: true }),
-    )
-    parcels(gifts, object)
-    const pile = gifts.finish()
-    pile.position.y = 3.5
-    pile.userData.action = 'parcel'
-  }
+  const gifts = sculpt(
+    object,
+    new T.MeshStandardMaterial({ roughness: 0.49, metalness: 0.08, vertexColors: true }),
+  )
+  parcels(gifts, object)
+  const pile = gifts.finish()
+  pile.position.y = 3.5
+  pile.userData.action = 'parcel'
   trunk.finish()
-  crown(object, outside, random)
+  crown(object, random)
   const form = sculpt(object, shine)
   form.add(new T.CylinderGeometry(1, 3, 30, 8).translate(0, 514, 0), gold)
   for (let j = 0; j < 19; j++) {

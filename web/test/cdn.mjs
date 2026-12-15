@@ -9,11 +9,11 @@ const endpoint = 'https://v4.gh-proxy.org/https://raw.githubusercontent.com/BaoC
 const dist = new URL('../dist/', import.meta.url)
 const outs = new URL('../../outs/', import.meta.url)
 const html = await readFile(new URL('index.html', dist), 'utf8')
-const generated = /^(common|iso|classic)-([A-Za-z]{12})\.toml$/
+const generated = /^(common|iso|three)-([A-Za-z]{12})\.toml$/
 const files = (await readdir(outs)).filter((name) => generated.test(name)).sort()
 assert.deepEqual(
   files.map((name) => name.match(generated)[1]),
-  ['classic', 'common', 'iso'],
+  ['common', 'iso', 'three'],
 )
 assert.deepEqual(
   (await readdir(new URL('assets/', dist))).filter((name) => generated.test(name)).sort(),
@@ -33,8 +33,11 @@ for (const name of files) {
   assert.equal(entries.includes('game.js'), key !== 'common', name + ' game.js')
   for (const member of ['common.js', 'game.css'])
     assert.equal(entries.includes(member), key === 'common', name + ' ' + member)
-  for (const member of ['town.webp', 'lodge.webp', 'transit.webp'])
+  for (const member of ['town.webp', 'lodge.webp', 'bakery.webp', 'post.webp', 'arch.webp'])
     assert.equal(entries.includes(member), key === 'iso', name + ' ' + member)
+  assert.equal(entries.includes('transit.webp'), key === 'common')
+  for (const member of ['town', 'lodge', 'bakery', 'post', 'arch'])
+    assert.equal(entries.includes('three-' + member + '.webp'), key === 'three')
   // Change a single base64 character. Syntax and byte length remain valid, so
   // only integrity checking can distinguish this response from the real file.
   const corrupt = Buffer.from(cdn)
@@ -168,9 +171,9 @@ try {
       await ready('iso')
       expectRequests()
       await change(true)
-      await ready('classic')
+      await ready('three')
       assert.notEqual(await checkGuide(), townImage)
-      expectRequests('cdn-classic')
+      expectRequests('cdn-three')
       await change(true)
       await ready('iso')
       expectRequests()
@@ -183,16 +186,16 @@ try {
 
   await exercise('missing and corrupt', async ({ page, choose, ready, faults, expectRequests, hold }) => {
     faults['cdn-common'] = 'missing'
-    faults['cdn-classic'] = 'corrupt'
+    faults['cdn-three'] = 'corrupt'
     const release = hold('local-common')
     try {
-      await choose('classic')
+      await choose('three')
       await page.getByText('正在从本地加载', { exact: true }).waitFor()
     } finally {
       release()
     }
-    await ready('classic')
-    expectRequests('cdn-common', 'local-common', 'cdn-classic', 'local-classic')
+    await ready('three')
+    expectRequests('cdn-common', 'local-common', 'cdn-three', 'local-three')
   })
 
   // HTTP origins use fetch integrity rather than crypto.subtle.
@@ -203,13 +206,13 @@ try {
       await choose('iso')
       await ready('iso')
       expectRequests('cdn-common', 'cdn-iso', 'local-iso')
-      faults['cdn-classic'] = 'corrupt'
-      faults['local-classic'] = 'missing'
+      faults['cdn-three'] = 'corrupt'
+      faults['local-three'] = 'missing'
       await change(true)
       await page.getByRole('alert').waitFor()
       await button('返回游戏').click()
       await ready('iso')
-      expectRequests('cdn-classic', 'local-classic')
+      expectRequests('cdn-three', 'local-three')
       // The previous scene is still active after backing out.
       await change(false)
       expectRequests()
@@ -230,14 +233,14 @@ try {
       await button('选择 3D 风格').waitFor()
       assert.equal(await stored(), null)
       expectRequests('cdn-common', 'local-common', 'cdn-iso', 'local-iso')
-      for (const key of ['common', 'classic']) faults['local-' + key] = 'corrupt'
-      await choose('classic')
+      for (const key of ['common', 'three']) faults['local-' + key] = 'corrupt'
+      await choose('three')
       await page.getByRole('alert').waitFor()
-      expectRequests('cdn-common', 'local-common', 'cdn-classic', 'local-classic')
+      expectRequests('cdn-common', 'local-common', 'cdn-three', 'local-three')
       for (const key of Object.keys(faults)) delete faults[key]
       await button('重试').click()
-      await ready('classic')
-      expectRequests('cdn-common', 'cdn-classic')
+      await ready('three')
+      expectRequests('cdn-common', 'cdn-three')
     },
   )
 } finally {

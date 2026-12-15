@@ -1,5 +1,4 @@
 import { makeVisit } from './visit'
-import { moving } from './lighting'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeGlobe } from './globe'
@@ -14,29 +13,6 @@ function place(parent, object, x, y, z) {
 }
 function box(parent, material, x, y, z, w, h, d, radius = 1) {
   return place(parent, new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, radius), material), x, y, z)
-}
-
-export function parcel(size) {
-  const group = new T.Group()
-  const paper = new T.MeshStandardMaterial({ color: 0xb4180c, roughness: 0.38 })
-  const silk = new T.MeshStandardMaterial({ color: 0xffbc46, roughness: 0.25, metalness: 0.42 })
-  box(group, paper, 0, 0, 0, 1, 0.87, 1, 0.035)
-  box(group, paper, 0, 0.36, 0, 1.04, 0.19, 1.04, 0.025)
-  box(group, silk, 0, 0.01, 0, 1.06, 0.925, 0.145, 0.025)
-  box(group, silk, 0, 0.01, 0, 0.145, 0.925, 1.06, 0.025)
-  for (const sign of [-1, 1]) {
-    const knot = place(
-      group,
-      new T.Mesh(new T.TorusGeometry(0.138, 0.032, 6, 16), silk),
-      sign * 0.144,
-      0.57,
-      0,
-    )
-    knot.scale.set(1.2, 0.58, 1.5)
-    knot.rotation.z = sign * 0.46
-  }
-  group.scale.setScalar(size)
-  return group
 }
 
 function shade(parent, x, y, z, w, d, opacity) {
@@ -139,15 +115,11 @@ export function makeParlor(scene) {
   place(scene, fir.object, 310, -660, 0)
   const tree = place(fir.object, new T.Object3D(), 0, 276, 70)
   const table = coffeeTable(scene)
-  const gift = parcel(66)
-  gift.userData.action = 'gift'
-  scene.add(gift)
-  moving(gift)
   let ornaments
   return {
     revision: () => table.revision(),
     visit,
-    anchors: { cat: visit.anchor, ...room.anchors, ...table.anchors, tree, gift },
+    anchors: { cat: visit.anchor, ...room.anchors, ...table.anchors, tree },
     update(game, photo) {
       room.update(game)
       visit.update(game)
@@ -157,13 +129,6 @@ export function makeParlor(scene) {
         ornaments = game.treeRevision
       }
       table.update(game, photo)
-      gift.visible = !!game.gift && !game.edit && !game.mini
-      if (gift.visible) {
-        const { age, end } = game.gift
-        const t = Math.min(1, age / 0.83)
-        gift.position.set(800 + (end - 800) * t, -535 - 83 * t + 156 * Math.sin(Math.PI * t), -350 + 502 * t)
-        gift.rotation.set(0.025, t * 2, 0.2 * Math.sin(Math.PI * t))
-      }
     },
   }
 }

@@ -271,6 +271,15 @@ function plinth(p, rnd) {
         )
       }
     }
+    // The rear face of the terrace is visible from the train and follow camera.
+    place(wood, -12, 1.019, 0, 0.126, 0.131, 22.908)
+    place(brass, -12.034, 0.933, 0, 0.076, 0.056, 22.916)
+    for (let j = -8; j <= 8; j++) {
+      const z = j * 1.398
+      place(0xa1604f, -12, 0.616, z, 0.102, 0.531, 1.329)
+      place(0x82473b, -12.048, 0.616, z, 0.048, 0.424, 1.225)
+      place(0xb17055, -12.04, 0.586, z + 0.694, 0.094, 0.711, 0.119)
+    }
     place(wood, -4.98, 1.066, 3.27, 0.17, 0.105, 16.53, 0.03)
     for (let z = -4.75; z < 11.55; z += 0.44 + 0.74 * rnd()) {
       if (z > 1.68 && z < 5.46) continue
@@ -319,6 +328,10 @@ function fences(p) {
         left ? p.box(color, x, height, 3.6, w, h, d, r) : p.box(color, 3.6, height, x, d, h, w, r)
       step(0x935139, y / 2 - 0.025, 0.35, y - 0.05, 3.65, 0)
       step(i % 2 ? 0xcd8651 : 0xc67a4a, y - 0.053, 0.398, 0.102, 3.78, 0.018)
+      const inset = (c, a, b, w, d) =>
+        left ? p.box(c, a, y - 0.004, b, w, 0.012, d) : p.box(c, b, y - 0.004, a, d, 0.012, w)
+      inset(0xebaa63, x + 0.127, 3.6, 0.031, 3.519)
+      for (const z of [2.116, 5.084]) inset(wood, x - 0.026, z, 0.063, 0.063)
       for (const z of [1.89, 5.31]) p.ball(snow, left ? x : z, y, left ? z : x, 0.423, 0.106, 0.423)
     }
   }
@@ -606,9 +619,15 @@ function bakery(scene) {
   p.box(gilt, 0, 0.731, 0, 2.716, 0.085, 1.902, 0.022)
   p.box(0xe09e5c, 0, 0.823, 0, 2.772, 0.131, 1.953, 0.055)
   p.box(wood, 0, 1.62, -0.836, 2.55, 1.55, 0.148, 0.039)
-  glow.box(0xffb953, 0, 1.69, -0.738, 2.25, 1.019, 0.067, 0.024)
-  p.box(brass, 0, 1.74, -0.676, 2.37, 0.091, 0.09)
-  for (let i = -1; i < 2; i++) p.box(brass, 0.563 * i, 1.7, -0.673, 0.094, 1.13, 0.095)
+  for (const sign of [-1, 1]) {
+    const z = -0.836 + sign * 0.159
+    glow.box(0xffb953, 0, 1.69, -0.836 + 0.098 * sign, 2.25, 1.019, 0.067, 0.024)
+    p.box(brass, 0, 1.74, z, 2.37, 0.091, 0.09)
+    for (let i = -1; i < 2; i++) p.box(brass, 0.563 * i, 1.7, z, 0.094, 1.13, 0.095)
+  }
+  p.box(oak, 0, 1.098, -0.982, 2.448, 0.121, 0.17)
+  p.box(snow, 0, 1.186, -0.998, 2.467, 0.095, 0.205, 0.039)
+  for (let j = -3; j <= 3; j++) p.box(oak, j * 0.349, 0.423, -0.877, 0.314, 0.478, 0.052)
   for (const s of [-1, 1]) {
     for (const z of [0.74, -0.771]) {
       p.box(oak, s * 1.209, 1.557, z, 0.137, 1.75, 0.159, 0.022)
@@ -726,6 +745,15 @@ function accents(scene) {
       point(x + r * cos(f), y, z + d * sin(f), c, 0)
       indices.push(center, center + 1 + ((j + 1) % 20), center + 1 + j)
     }
+  }
+  // Falloff from the high-street windows, painted into the snow in a single pass.
+  for (const [x, z, w, d] of [
+    [-6.94, -2.1, 1.56, 2.267],
+    [-6.582, 4.15, 1.52, 1.663],
+    [-2.1, -6.937, 2.073, 1.44],
+    [4.792, -6.794, 1.962, 1.479],
+  ]) {
+    pool(x, 1.527, z, w, d, warm, 0.397)
   }
   pool(8.64, 0.031, 1.03, 2.96, 1.91, dark, 0.54)
   pool(8.64, 0.042, 2.04, 1.81, 1.18, warm, 0.47)

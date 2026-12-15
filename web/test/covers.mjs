@@ -20,9 +20,9 @@ try {
   )
   await page.goto(server.resolvedUrls.local[0] + 'covers')
   await page.evaluate(async () => {
-    const { W, H, defaults } = await import('/src/data.js')
-    const { Objects } = await import('/src/objects.js')
-    const { makeMap, placeCamera, residents } = await import('/src/iso/map.js')
+    const { Orbit } = await import('/src/iso/orbit.js')
+    const { makeMap, residents } = await import('/src/iso/map.js')
+    const { placeCamera } = await import('/src/iso/view.js')
     const { nightSky } = await import('/src/iso/sky.js')
     const { makePerson } = await import('/src/iso/people.js')
     const T = await import('/node_modules/three/build/three.module.js')
@@ -39,40 +39,25 @@ try {
       }
       throw new Error('Cannot encode cover within size target')
     }
-    window.drawClassic = () => {
-      const engine = new Objects(document.body)
-      engine.show('snow', 2)
-      engine.draw(
-        {
-          scene: 'snow',
-          t: 1.04,
-          config: { ...defaults, quality: 2, snow: 64 },
-          sleigh: { active: true, x: 702, y: 106, size: 384 },
-          magic: 0,
-          greeting: 1.92,
-          center: [W / 2, H / 2],
-          zoom: 0,
-          look: 0,
-          left: 0,
-          top: 0,
-          visibleWidth: W,
-          visibleHeight: H,
-          scale: 1,
-          lastW: W,
-          lastH: H,
-          orb: { size: 1 },
-        },
-        '',
-      )
-      const image = encode(engine.canvas)
-      engine.dispose()
-      return image
-    }
-    window.drawISO = () => {
-      const map = makeMap(false)
-      const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 160)
+    window.drawTown = (style) => {
+      const map = makeMap('snow')
       const aspect = card.width / card.height
-      placeCamera(camera, 0, -1, 33 * aspect, 33)
+      let camera
+      if (style === 'three') {
+        const game = {
+          objects: { renderer: true },
+          root: { clientWidth: 800, clientHeight: 450 },
+          zoom: 41,
+          keys: new Set(),
+        }
+        const view = new Orbit({ game, map, walker: { x: 4.2, z: 4.2, groundAt: () => 0 } })
+        view.reset()
+        view.update(0)
+        camera = view.camera
+      } else {
+        camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 160)
+        placeCamera(camera, 0, -1, 33 * aspect, 33)
+      }
       const renderer = new T.WebGLRenderer({ antialias: true })
       renderer.setSize(card.width * 2.5, card.height * 2.5)
       renderer.shadowMap.type = T.PCFShadowMap
@@ -84,6 +69,7 @@ try {
       const t = 1.06
       for (const [id, , [x, z], , gender, hair, outfit] of [...residents, hero]) {
         const actor = makePerson({ gender, hair, outfit }, id === 'hero')
+        if (id === 'hero') actor.object.scale.setScalar(1.12)
         actor.object.position.set(x, x < -5 || z < -5 ? 1.52 : 0.02, z)
         actor.object.rotation.y = 0.785 + 0.24 * Math.cos(x)
         actor.update(t, { speed: 0, stride: 0, air: false, wave: id === 'hero' ? 1 : 0, vy: 0 })
@@ -92,18 +78,19 @@ try {
       map.update({ t, magic: 0.6, lamps: {}, wave: 0, greeting: 2.3 })
       // Leave the clock tower clear in the narrower crop.
       map.sleigh.position.set(-21 * Math.SQRT1_2, 12.6 * Math.SQRT2 - 8, 5 * Math.SQRT1_2)
-      map.sleigh.scale.setScalar(1.17)
+      if (style === 'three') {
+        map.sleigh.position.set(-12, 8.7, 2.2)
+        map.sleigh.scale.setScalar(0.75)
+      } else map.sleigh.scale.setScalar(1.17)
+      camera.layers.enable(1)
       renderer.render(map.scene, camera)
       const image = encode(renderer.domElement)
       renderer.dispose()
       return image
     }
   })
-  for (const style of ['iso', 'classic']) {
-    const data = await page.evaluate(
-      (style) => (style === 'iso' ? window.drawISO() : window.drawClassic()),
-      style,
-    )
+  for (const style of ['iso', 'three']) {
+    const data = await page.evaluate((style) => window.drawTown(style), style)
     const bytes = Buffer.from(data, 'base64')
     await writeFile(new URL('../src/art/cover-' + style + '.webp', import.meta.url), bytes)
     console.log(style, Math.ceil(bytes.length / 1024) + ' KiB')

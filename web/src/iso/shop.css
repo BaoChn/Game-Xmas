@@ -1,0 +1,349 @@
+.shop-dialog .shop-sheet {
+  width: min(456px, calc(100vw - 40px));
+  padding: 29px 32px 31px;
+  gap: 15px;
+  font-size: 15px;
+}
+.shop-sheet small {
+  color: #785136;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.shop-stock,
+.shop-shelf > div,
+.card-pager,
+.card-write,
+.sweet-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.shop-stock {
+  background: #1b5346;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #fff6da;
+  padding: 10px 16px;
+  box-shadow: inset 0 2px 5px #142e2ac9;
+}
+.shop-stock b {
+  font:
+    bold 18px Georgia,
+    serif;
+  color: #ffe19a;
+}
+.shop-shelf {
+  width: 100%;
+}
+.shop-shelf > div {
+  gap: 15px;
+  min-height: 75px;
+}
+.shop-shelf > div + div {
+  border-top: 1px dashed #a9703c75;
+}
+.shop-shelf .item {
+  font-size: 44px;
+}
+.shop-shelf > div > svg {
+  color: #94371c;
+  fill: #efb154;
+  width: 44px;
+}
+.shop-shelf > div > div {
+  display: grid;
+  flex: 1;
+  text-align: left;
+  gap: 3px;
+}
+.shop-shelf button {
+  padding: 8px 17px;
+}
+.shop-oven {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(245px, 85%);
+  height: 136px;
+  border-radius: 110px 110px 16px 16px;
+  background: radial-gradient(ellipse at bottom, #ffdf7e, #dd6421 35%, #522418 73%);
+  box-shadow:
+    inset 0 0 0 5px #87321b,
+    inset 0 0 0 8px #deb062,
+    inset 0 7px 35px 8px #240e10,
+    0 3px 2px #75221448;
+}
+.shop-oven::after {
+  content: '';
+  position: absolute;
+  bottom: 15px;
+  width: 70%;
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(#cf9b58, #5c3218);
+}
+.shop-oven .item {
+  font-size: 93px;
+}
+.shop-oven.ready .item,
+.shop-oven.early .item {
+  filter: brightness(1.4) saturate(0.7);
+}
+.shop-oven.late .item {
+  filter: brightness(0.55);
+}
+.shop-oven.baking .item {
+  animation: ginger-roast 2.6s linear both;
+}
+@keyframes ginger-roast {
+  from {
+    filter: brightness(1.4) saturate(0.7);
+    transform: scale(0.75);
+  }
+  70% {
+    filter: brightness(1.08);
+    transform: scale(1.02);
+  }
+  to {
+    filter: brightness(0.55);
+  }
+}
+.oven-gauge {
+  position: relative;
+  width: 92%;
+  height: 17px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #754331, #aa4e2a 60%, #ffdc60 60%, #ffb919 82%, #94291c 82%, #68150d);
+  box-shadow:
+    0 0 0 2px #633416,
+    inset 0 2px 3px #43150960;
+  margin: 8px 0 5px;
+}
+.oven-gauge i {
+  position: absolute;
+  top: -7px;
+  left: var(--heat, 0%);
+  transform: translateX(-50%);
+  width: 8px;
+  height: 31px;
+  border-radius: 5px;
+  background: #fff;
+  border: 2px solid #502113;
+  box-shadow: 0 2px 5px #38161655;
+}
+.sweet-display {
+  width: auto;
+  justify-content: center;
+  font-size: 108px;
+  padding-top: 9px;
+}
+.sweet-display .item-5 {
+  transform: rotate(-21deg) translate(20%, -9%);
+}
+.sweet-display .item-0 {
+  transform: rotate(7deg);
+}
+.postcard {
+  display: grid;
+  width: 100%;
+  position: relative;
+  text-align: left;
+  border: 5px solid transparent;
+  padding: 8px;
+  background:
+    linear-gradient(#fff7e2, #fff7e2) padding-box,
+    repeating-linear-gradient(128deg, #952f25 0 12px, #fff9eb 12px 22px, #315a65 22px 34px, #fff9eb 34px 44px)
+      border-box;
+  box-shadow: 0 3px 7px #50230535;
+  border-radius: 3px;
+}
+.postcard img {
+  width: 100%;
+  height: clamp(100px, 20vh, 158px);
+  object-fit: cover;
+  background: #14263c;
+}
+.postcard > div:first-of-type {
+  margin: 8px 0 0;
+  font: 600 16px/1.6 var(--serif);
+  overflow-wrap: anywhere;
+  min-height: 74px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.postcard small {
+  font:
+    normal 13px Georgia,
+    var(--serif);
+  text-align: right;
+}
+.postmark {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  background: #ffeed8ec;
+  border-radius: 50%;
+  color: #a52516;
+  border: 4px double;
+  transform: rotate(13deg);
+  font: 700 13px var(--serif);
+  gap: 3px;
+  box-shadow: 0 1px 5px #0004;
+  animation: stamp-card 0.27s ease-out;
+}
+.postmark .item {
+  font-size: 26px;
+}
+.postmark span {
+  font:
+    600 10px Georgia,
+    serif;
+}
+@keyframes stamp-card {
+  from {
+    opacity: 0;
+    transform: scale(1.6) rotate(14deg);
+  }
+  60% {
+    transform: scale(0.95) rotate(13deg);
+  }
+}
+.card-picks.segment {
+  width: 100%;
+}
+.card-picks.segment button {
+  padding: 7px 3px;
+}
+.card-write {
+  background: #fff7dc;
+  padding: 0 12px;
+  border: 1px solid #9c4e1f69;
+  border-radius: 10px;
+  gap: 12px;
+}
+.card-write input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  font: inherit;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.card-write button {
+  font-weight: bold;
+  font-size: 14px;
+  color: #932814;
+  height: 42px;
+}
+.card-pager {
+  justify-content: center;
+  gap: 16px;
+}
+.card-pager button {
+  width: 38px;
+  height: 36px;
+  border-radius: 50%;
+  background: #a9703c20;
+}
+@media (max-width: 460px) {
+  .shop-dialog .shop-sheet {
+    padding: 28px 23px 24px;
+    gap: 12px;
+    font-size: 14px;
+    width: calc(100vw - 30px);
+  }
+  .shop-stock {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .shop-stock b {
+    font-size: 15px;
+  }
+  .shop-shelf > div {
+    gap: 9px;
+  }
+  .shop-shelf button {
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+  .shop-sheet small {
+    font-size: 12px;
+  }
+  .shop-shelf .item,
+  .shop-shelf > div > svg {
+    font-size: 38px;
+    width: 38px;
+  }
+  .postcard > div:first-of-type {
+    font-size: 15px;
+  }
+  .card-picks.segment button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  dialog.shop-dialog {
+    padding-block: 10px;
+  }
+  .shop-dialog .shop-sheet {
+    padding: 21px 27px;
+    gap: 7px;
+  }
+  .shop-oven {
+    height: 95px;
+    width: 178px;
+  }
+  .shop-oven .item {
+    font-size: 62px;
+  }
+  .sweet-display {
+    font-size: 80px;
+  }
+  .shop-shelf > div {
+    min-height: 54px;
+  }
+  .postcard {
+    grid-template-columns: 43% 1fr;
+    gap: 12px;
+  }
+  .postcard img {
+    min-height: 88px;
+    height: 100%;
+    width: 100%;
+  }
+  .postcard > div:first-of-type {
+    grid-column: 2;
+    min-height: 88px;
+    margin: 0;
+    font-size: 14px;
+  }
+  .postmark {
+    right: auto;
+    left: 11%;
+    top: 8px;
+  }
+  .shop-sheet .primary,
+  .card-picks.segment button {
+    padding-block: 5px;
+  }
+  .card-write input,
+  .card-write button {
+    height: 35px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .postmark,
+  .shop-oven.baking .item {
+    animation: none;
+  }
+}

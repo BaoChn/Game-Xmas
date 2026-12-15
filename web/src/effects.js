@@ -1,5 +1,3 @@
-import { drawLamps } from './lampFallback'
-import { drawLittleSnow } from './snowFallback'
 import { drawSnowTarget } from './snowTarget'
 import { drawVisit, drawHouseCat } from './visit'
 import { art } from './art'
@@ -23,7 +21,6 @@ function halo(color) {
   return canvas
 }
 const gold = halo('#ffab38'),
-  white = halo('#e3f6ff'),
   orange = halo('#ff6018')
 function shine(c, img, x, y, r, a) {
   c.globalAlpha = clamp(a, 0, 1)
@@ -39,30 +36,6 @@ function twinkle(c, x, y, r, color, alpha = 1) {
     c.lineTo(x + sin((i * PI) / 4) * d, y - cos((i * PI) / 4) * d)
   }
   c.fill()
-}
-
-// Locations of the star and the light garlands in the unzoomed scene render.
-const treeLights = [
-  [415, 293],
-  [375, 344],
-  [463, 333],
-  [404, 380],
-  [352, 429],
-  [461, 428],
-  [410, 475],
-  [343, 505],
-  [477, 521],
-  [393, 565],
-  [323, 611],
-  [495, 620],
-]
-function lightTree(c, t, magic) {
-  const energy = Math.min(1, magic * 0.42)
-  shine(c, gold, 418, 239, 92, energy * 0.72)
-  treeLights.forEach(([x, y], i) => {
-    const pulse = (0.5 + 0.5 * sin(5 * t - i * 1.2)) ** 3
-    shine(c, gold, x, y, 43, energy * pulse * 0.82)
-  })
 }
 
 function candle(c, t, x, y, scale) {
@@ -144,35 +117,9 @@ export class Effects {
   }
   fallback(game) {
     const c = this.c
-    const { scene, t, config, lit, magic, energy } = game
+    const { scene, t, lit, energy } = game
     c.globalCompositeOperation = 'lighter'
-    if (scene === 'snow') {
-      drawLamps(c, game.lamps)
-      if (game.snowy) {
-        c.save()
-        c.globalCompositeOperation = 'source-over'
-        c.globalAlpha = 1
-        drawLittleSnow(c, 435, 828, 84, t, game.snowy, undefined, Math.min(1, game.wave / 1.2))
-        c.restore()
-      }
-      if (magic > 0) lightTree(c, t, magic)
-      c.globalCompositeOperation = 'source-over'
-      const count = config.snow * [2.4, 4, 5.2][config.quality]
-      for (let i = 0; i < count; i++) {
-        const [x0, y0, z, phase] = this.snow[i]
-        const x = ((x0 + t * (14 + z * 19) + sin(t * 0.7 + phase) * (15 + 25 * z)) % (W + 100)) - 50
-        const y = ((y0 + t * (24 + z * 82)) % (H + 25)) - 12
-        const r = 1 + z * 3.7
-        if (z > 0.82) shine(c, white, x, y, r * 2, 0.66)
-        else {
-          c.globalAlpha = 0.33 + 0.43 * (sin(t + phase) * 0.5 + 0.5)
-          c.fillStyle = '#fbfeff'
-          c.beginPath()
-          c.arc(x, y, r * 0.62, 0, tau)
-          c.fill()
-        }
-      }
-    } else if (scene === 'room') {
+    if (scene === 'room') {
       const f = 0.48 + 0.1 * sin(t * 6) + 0.09 * sin(t * 11) + 0.08 * sin(t * 17)
       shine(c, orange, 814, 502, 210, f * 0.53)
       for (let i = 0; i < 7; i++) {
@@ -184,11 +131,6 @@ export class Effects {
       c.globalCompositeOperation = 'source-over'
       for (const o of game.decorations) this.item(o.i, o.x, o.y, o.size, o.rot)
       drawHouseCat(c, game)
-      if (game.gift && !game.edit) {
-        const { x, y, age } = game.gift
-        shine(c, gold, x, y, 88, 0.5)
-        this.item(0, x, y, 82, age < 0.83 ? sin(age * 7) * 0.48 : 0.09 * sin(t * 2))
-      }
     } else {
       if (lit) candle(c, t, 1343, 398, 1)
       if (energy > 0) shine(c, gold, game.key.x, game.key.y, 97 * game.orb.size, 0.29 * energy)
@@ -213,7 +155,7 @@ export class Effects {
     const { t } = game
     c.clearRect(0, 0, W, H)
     c.save()
-    if (game.isometric && game.scene === 'snow') {
+    if (game.exploring && game.scene === 'snow') {
       c.fillStyle = '#f6faff'
       const n = game.config.snow * [2.6, 4.3, 5.2][game.config.quality]
       for (let i = 0; i < n; i++) {
@@ -227,14 +169,7 @@ export class Effects {
       }
       c.globalAlpha = 1
     }
-    if (!game.objects.renderer && !game.isometric) {
-      this.fallback(game)
-      if (game.exploring) {
-        c.globalCompositeOperation = 'source-over'
-        c.globalAlpha = 1
-        game.tour.draw(dt,c)
-      }
-    }
+    if (!game.objects.renderer && !game.exploring) this.fallback(game)
     c.globalCompositeOperation = 'lighter'
     for (const p of this.particles) {
       p.age += dt

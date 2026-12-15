@@ -1,6 +1,13 @@
 export const W = 1672,
   H = 941
-export const scenes = { snow: '圣诞小镇', room: '暖炉客厅', globe: '水晶之梦' }
+export const scenes = {
+  snow: '圣诞小镇',
+  room: '暖炉客厅',
+  globe: '水晶之梦',
+  bakery: '姜饼面包房',
+  post: '雪松邮局',
+  arch: '蓝拱礼堂',
+}
 export const items = [
   '礼物',
   '圣诞彩球',
@@ -34,28 +41,12 @@ export const defaults = {
   hints: true,
 }
 export const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
-export const hotspots = {
-  snow: [
-    ['door', 991, 551, '进入小屋'],
-    ['man', 195, 627, '问候雪人'],
-    ['pine', 416, 365, '点亮树灯'],
-    ['sky', 524, 122, '点放烟花'],
-  ],
-  room: [
-    ['glass', 1118, 587, '查看水晶球'],
-    ['tree', 302, 353, '装扮圣诞树'],
-    ['fire', 806, 468, '壁炉礼物'],
-    ['cat', 1387, 423, '陪猫咪玩'],
-    ['frame', 870, 665, '更换照片'],
-    ['window', 1490, 268, '回到室外'],
-  ],
-  globe: [
-    ['wind', 1147, 683, '拧动发条'],
-    ['spin', 836, 394, '转动水晶球'],
-    ['photo', 248, 454, '更换照片'],
-    ['flame', 1348, 406, '点燃蜡烛'],
-  ],
-}
+export const tableSpots = [
+  ['wind', 1147, 683, '拧动发条'],
+  ['spin', 836, 394, '转动水晶球'],
+  ['photo', 248, 454, '更换照片'],
+  ['flame', 1348, 406, '点燃蜡烛'],
+]
 export const onTree = (x, y) => y > 111 && y < 545 && Math.abs(x - 305) < (y - 82) * 0.43 + 13
 export const read = (name, fallback) => {
   try {

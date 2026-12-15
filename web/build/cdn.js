@@ -7,7 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const root = resolve(import.meta.dirname, '..')
 const endpoint = 'https://v4.gh-proxy.org/https://raw.githubusercontent.com/BaoChn/Game-Xmas/main/outs/'
-const styles = ['iso', 'classic']
+const styles = ['iso', 'three']
 const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const suffix = Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const out = resolve(root, '../outs')
@@ -48,7 +48,7 @@ async function compile() {
       },
     },
   })
-  const files = { common: {}, iso: {}, classic: {} }
+  const files = { common: {}, iso: {}, three: {} }
   for (const file of bundle.output) {
     const name = basename(file.fileName)
     if (file.type === 'chunk') {
@@ -64,10 +64,10 @@ async function compile() {
     } else if (name.endsWith('.css')) {
       files.common['game.css'] = Buffer.from(file.source)
     } else {
-      const group = ['town.webp', 'lodge.webp', 'transit.webp'].includes(name)
-        ? 'iso'
-        : name === 'lamps.webp'
-          ? 'classic'
+      const group = name.startsWith('three-')
+        ? 'three'
+        : ['town.webp', 'lodge.webp', 'bakery.webp', 'post.webp', 'arch.webp'].includes(name)
+          ? 'iso'
           : 'common'
       files[group][name] = Buffer.from(file.source)
     }
@@ -96,7 +96,7 @@ const groups = await compile()
 await mkdir(out, { recursive: true })
 await mkdir(resolve(dist, 'assets'), { recursive: true })
 // Only replace generated artifacts. Keep unrelated files in the repository.
-const generated = /^(common|iso|classic)-[a-zA-Z]{12}\.toml$/
+const generated = /^(common|iso|three)-[a-zA-Z]{12}\.toml$/
 const stale = (await readdir(out)).filter((file) => generated.test(file))
 const manifest = { endpoint }
 for (const [key, files] of Object.entries(groups)) manifest[key] = await pack(key, files)

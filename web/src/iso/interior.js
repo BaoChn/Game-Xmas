@@ -709,13 +709,14 @@ function sofa(scene) {
       1.373 - 1.338 * Math.min(1, p * 1.94) + 0.716 * hop,
       0.39 + 2.17 * p,
     )
-    cat.object.scale.setScalar(1.647 - 0.273 * p)
+    cat.object.scale.setScalar(1.05 - 0.08 * p)
     cat.object.rotation.y = 0.557 - 0.246 * p
     cat.update(t, { ...pose, look: 0.47 * sin(0.877 * t) })
     cat.object.rotation.x = -0.137 * (1 - (pose.sleep || 0))
     yarn.root.visible = (pose.play || 0) + (pose.sleep || 0) > 0
     yarn.root.position.x = -0.263 + 0.33 * sin(3 * t) * (pose.play || 0)
     yarn.root.rotation.z = sin(3 * t) * (pose.play || 0)
+    return cat.object
   }
 }
 
@@ -855,7 +856,8 @@ export function makeInterior(scene) {
   scene.add(fill2)
   room(scene, glow)
   library(scene, glow)
-  const animate = [hearth(scene, glow), evergreen(scene, glow), sofa(scene), teaTable(scene, glow)]
+  const animate = [hearth(scene, glow), evergreen(scene, glow), teaTable(scene, glow)]
+  const animateCat = sofa(scene)
   const material = new T.MeshBasicMaterial({
     color: 0x32101e,
     map: halo,
@@ -905,6 +907,7 @@ export function makeInterior(scene) {
     blocks,
     update(game) {
       for (const fn of animate) fn(game)
+      this.pet = animateCat(game)
     },
   }
 }

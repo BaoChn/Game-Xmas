@@ -35,6 +35,7 @@ function railway(c, p, scale, map, atlas) {
     .sort((a, b) => a.x + a.z - b.x - b.z)
   const size = rail.span * scale
   for (const { i, x, z, yaw } of sorted) {
+    if (map.perspective && (x < -11 || z < -11)) continue
     const [u, v] = p(x, 0, z)
     c.save()
     c.translate(u, v)
@@ -108,7 +109,7 @@ function sleigh(c, p, scale, node, atlas, t) {
 export function drawTransit(c, p, scale, map, atlas, frame, t) {
   if (!atlas.naturalWidth || !map.plate.naturalWidth) return
   railway(c, p, scale, map, atlas)
-  if (map.train.position.x + map.train.position.z < 10) {
+  if (!map.perspective && map.train.position.x + map.train.position.z < 10) {
     map.roofs ??= roofs(atlas, map.plate, frame)
     const [x, y] = p(0, 0, 0)
     c.drawImage(

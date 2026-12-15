@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import * as T from 'three'
-import { Check, RotateCcw, Rotate3D } from 'lucide-react'
+import { Check, RotateCcw, Rotate3D, ZoomIn, ZoomOut } from 'lucide-react'
 import { wardrobe, makePerson } from './people'
 import { drawAvatar } from './avatar2d'
 import './wardrobe.css'
@@ -27,21 +27,19 @@ function createMirror(host, hasRenderer) {
   const rim = new T.DirectionalLight(0xbedaff, 2.35)
   rim.position.set(2, 3, -3)
   scene.add(sun, rim, new T.HemisphereLight(0xfff7ee, 0xcab4bf, 1.6))
-  camera.position.set(0, 1.98, 6)
-  camera.lookAt(0, 0.9, 0)
+  camera.position.set(0, 2.08, 6)
+  camera.lookAt(0, 0.94, 0)
   host.append(canvas)
-  let dirty = true
+  let dirty = true,
+    targetZoom = 0,
+    zoom = 0,
+    ratio = 1
   const resize = () => {
     dirty = true
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!h || !w) return
-    const span = Math.max(1.18, (h / w) * 0.704)
-    camera.top = span
-    camera.bottom = -span
-    camera.right = (span * w) / h
-    camera.left = -camera.right
-    camera.updateProjectionMatrix()
+    ratio = w / h
     // Supersample to keep the rim and tiny features smooth on desktop too.
     if (renderer) renderer.setSize(w * 2, h * 2, false)
     else {
@@ -68,15 +66,24 @@ function createMirror(host, hasRenderer) {
     previous = ms
     const t = ms / 1000
     yaw += (target - yaw) * (reduced ? 1 : 1 - Math.exp(-dt * 9))
+    zoom += (targetZoom - zoom) * (reduced ? 1 : 1 - Math.exp(-dt * 12))
+    dirty = Math.abs(targetZoom - zoom) > 0.002
+    const span = Math.max(1.122, 0.625 / ratio) * (1 - zoom) + Math.max(0.64, 0.52 / ratio) * zoom
     if (renderer) {
+      camera.top = span
+      camera.bottom = -span
+      camera.right = span * ratio
+      camera.left = -camera.right
+      camera.position.y = 2.08 + 0.445 * zoom
+      camera.updateProjectionMatrix()
       toy.object.rotation.y = yaw + (reduced ? 0 : 0.13 * Math.sin(1.4 * t))
       toy.update(reduced ? 0 : t, {})
       renderer.render(scene, camera)
     } else {
-      dirty = Math.abs(target - yaw) > 0.01
+      dirty ||= Math.abs(target - yaw) > 0.01
       c.clearRect(0, 0, canvas.width, canvas.height)
-      const height = Math.min(canvas.width * 1.37, canvas.height * 0.84)
-      drawAvatar(c, canvas.width * 0.5, canvas.height * 0.88, height, look, {
+      const height = (canvas.height * 0.966) / span
+      drawAvatar(c, canvas.width * 0.5, canvas.height * 0.5 + height * (0.47 + zoom * 0.218), height, look, {
         yaw: yaw + Math.PI / 4,
         stride: 0,
         speed: 0,
@@ -93,6 +100,10 @@ function createMirror(host, hasRenderer) {
   }
   return {
     turn,
+    focus(close) {
+      targetZoom = +close
+      dirty = true
+    },
     down(e) {
       if (!e.isPrimary) return
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -121,7 +132,7 @@ function createMirror(host, hasRenderer) {
         scene.remove(toy.object)
         toy.dispose()
       }
-      toy = makePerson(next)
+      toy = makePerson(next, false, true)
       scene.add(toy.object)
     },
     dispose() {
@@ -137,6 +148,7 @@ function createMirror(host, hasRenderer) {
 
 function Mirror({ game, look }) {
   const host = useRef(null)
+  const [close, setClose] = useState(false)
   const device = useRef(null)
   const three = !!game.objects.renderer
   useLayoutEffect(() => {
@@ -145,11 +157,12 @@ function Mirror({ game, look }) {
     return () => mirror.dispose()
   }, [three])
   useLayoutEffect(() => device.current.show(look), [look, three])
+  useLayoutEffect(() => device.current.focus(close), [close, three])
   const description = Object.keys(wardrobe)
     .map((id) => wardrobe[id][look[id]])
     .join('，')
   return (
-    <div className="wardrobe-mirror">
+    <div className={'wardrobe-mirror' + (close ? ' detail' : '')}>
       <div ref={host} role="img" aria-label={'角色预览，' + description} />
       <button
         aria-label="旋转角色"
@@ -162,8 +175,17 @@ function Mirror({ game, look }) {
           if (e.detail === 0) device.current.turn()
         }}
       >
-        <Rotate3D size={15} />
+        <Rotate3D size={17} />
         转一转
+      </button>
+      <button
+        type="button"
+        className="wardrobe-zoom"
+        title={close ? '查看全身' : '查看近景'}
+        aria-label={close ? '查看角色全身' : '查看角色近景'}
+        onClick={() => setClose(!close)}
+      >
+        {close ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
       </button>
     </div>
   )

@@ -107,12 +107,13 @@ export class Scenery {
       renderer.render(scene, camera)
       // The depth-of-field shader uses perspective depth. Keep the entire
       // orthographic playfield sharp, including treads and distant doors.
-      if (!camera.isOrthographicCamera) {
+      const grade = !game.exploring && camera.isPerspectiveCamera
+      if (grade) {
         renderer.setRenderTarget(this.graded)
         this.quad.material = this.grade
         renderer.render(this.quad, this.lens)
       }
-      this.copy.uniforms.image.value = camera.isOrthographicCamera ? this.stage.texture : this.graded.texture
+      this.copy.uniforms.image.value = grade ? this.graded.texture : this.stage.texture
       renderer.setRenderTarget(null)
     }
     this.quad.material = this.copy

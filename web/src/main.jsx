@@ -1,5 +1,6 @@
 import { WalkMarks, WalkHUD, Conversation } from './iso/WalkHUD'
 import { art, previews, applyArt } from './art'
+import { ShopPanel } from './iso/ShopPanel'
 import { StyleSwitch } from './StyleSwitch'
 import { flushSync } from 'react-dom'
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react'
@@ -159,7 +160,7 @@ function Editor({ game, count }) {
   )
 }
 
-function App({ style, request, Controller }) {
+function App({ style, request, View }) {
   const [switching, setSwitching] = useState(false)
   const [state, setState] = useState({ scene: 'snow', zoom: 0, lit: false })
   const [config, setConfig] = useState(() => ({ ...defaults, ...read('settings', {}) }))
@@ -204,7 +205,7 @@ function App({ style, request, Controller }) {
     sound(id ? 'open' : 'tap')
     setMenu(false)
     setToast(null)
-    if (id === 'guide') setPage(Object.keys(scenes).indexOf(scene))
+    if (id === 'guide') setPage(Math.min(3, Object.keys(scenes).indexOf(scene)))
     setPopup(id)
   }
   function travel(to, frame = false) {
@@ -244,7 +245,7 @@ function App({ style, request, Controller }) {
     }
   }
   function turn(by) {
-    const n = clamp(page + by, 0, 3)
+    const n = clamp(page + by, 0, 4)
     if (n !== page) {
       setPage(n)
       sound('page')
@@ -257,7 +258,7 @@ function App({ style, request, Controller }) {
     else if (prompt || state.destination) g.current.tour.close()
     else if (mode) g.current.leaveMode()
     else if (zoom > 0) g.current.setZoom(0)
-    else if (scene !== 'snow') travel(scene === 'room' ? 'snow' : 'room')
+    else if (scene !== 'snow') travel(scene === 'globe' ? 'room' : 'snow')
     else g.current.resetInputs()
   }
   function focusBy(n) {
@@ -289,7 +290,7 @@ function App({ style, request, Controller }) {
       }
       return
     }
-    if (menu && !/^Digit[123]$/.test(k)) return
+    if (menu && !/^Digit[1-6]$/.test(k)) return
     if (
       (k === 'Space' || k === 'Enter') &&
       e.target.tagName === 'BUTTON' &&
@@ -345,7 +346,7 @@ function App({ style, request, Controller }) {
         return
       }
     }
-    if (/^Arrow|^Key[WASD]$/.test(k)) {
+    if (/^Arrow|^Key[WASD]$/.test(k) || (exploring && game.tour.view.orbit && /^Key[QR]$/.test(k))) {
       e.preventDefault()
       game.keys.add(k)
       return
@@ -375,6 +376,9 @@ function App({ style, request, Controller }) {
       case 'Digit1':
       case 'Digit2':
       case 'Digit3':
+      case 'Digit4':
+      case 'Digit5':
+      case 'Digit6':
         travel(Object.keys(scenes)[Number(k.slice(-1)) - 1])
         break
       case 'Equal':
@@ -395,8 +399,7 @@ function App({ style, request, Controller }) {
       config,
       audio.current,
       (data) => actions.current.dispatch(data),
-      style,
-      Controller,
+      View,
     ))
     const down = (e) => actions.current.keydown(e),
       up = (e) => game.keys.delete(e.code),
@@ -419,8 +422,7 @@ function App({ style, request, Controller }) {
     for (const id of game.objects.renderer ? ['items', 'hud'] : Object.keys(art)) {
       if (!art[id]) continue
       const img = new Image()
-      if (id === (game.classic ? 'snow' : 'town') && !game.objects.renderer)
-        img.onload = img.onerror = () => loaded(true)
+      if (id === 'town' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
       img.src = art[id]
     }
     return () => {
@@ -465,7 +467,7 @@ function App({ style, request, Controller }) {
         onContextMenu={(e) => e.preventDefault()}
       >
         <div className={'world ' + scene}>
-          {(!exploring || style === 'classic') && !mini && photo && scene !== 'snow' && (
+          {!exploring && !mini && photo && scene !== 'snow' && (
             <img className="portrait" src={art[photo] || photo} alt="相框照片" draggable={false} />
           )}
           <canvas className="fx" />
@@ -528,10 +530,10 @@ function App({ style, request, Controller }) {
           scene !== 'snow' && (
             <button
               className="back wood"
-              onClick={() => (scene === 'room' ? g.current.tour.travel('window') : travel('room'))}
+              onClick={() => (scene === 'globe' ? travel('room') : g.current.tour.travel('window'))}
             >
               <ArrowLeft size={16} />
-              返回{scene === 'room' ? '庭院' : '客厅'}
+              返回{scene === 'globe' ? '客厅' : '小镇'}
             </button>
           )
         ))}
@@ -598,23 +600,27 @@ function App({ style, request, Controller }) {
           {toast.message}
         </output>
       )}
-      {popup && (
-        <Popup
-          type={popup === 'wardrobe' ? 'bag' : popup}
-          closet={popup === 'wardrobe'}
-          game={g.current}
-          close={() => open(null)}
-          config={config}
-          update={update}
-          page={page}
-          turn={turn}
-          collected={collected}
-          bag={bag}
-          flying={mini === 'flight' && !['won', 'lost'].includes(g.current.mini?.phase)}
-          useItem={useItem}
-          photo={photo}
-          choose={choose}
-        />
+      {['counter', 'oven', 'sweets', 'mailbox', 'stamps'].includes(popup) ? (
+        <ShopPanel type={popup} game={g.current} close={() => open(null)} />
+      ) : (
+        popup && (
+          <Popup
+            type={popup === 'wardrobe' ? 'bag' : popup}
+            closet={popup === 'wardrobe'}
+            game={g.current}
+            close={() => open(null)}
+            config={config}
+            update={update}
+            page={page}
+            turn={turn}
+            collected={collected}
+            bag={bag}
+            flying={mini === 'flight' && !['won', 'lost'].includes(g.current.mini?.phase)}
+            useItem={useItem}
+            photo={photo}
+            choose={choose}
+          />
+        )
       )}
       {unbox && <Unbox kind={unbox} onDone={() => setUnbox(null)} />}
       {!ready && (
@@ -626,10 +632,9 @@ function App({ style, request, Controller }) {
     </main>
   )
 }
-export function mountGame(style, request, Controller, assets) {
+export function mountGame(style, request, View, assets) {
   applyArt(assets)
-  scenes.snow = style === 'iso' ? '圣诞小镇' : '雪夜小屋'
   const root = createRoot(document.getElementById('root'))
-  flushSync(() => root.render(<App style={style} request={request} Controller={Controller} />))
+  flushSync(() => root.render(<App style={style} request={request} View={View} />))
   return () => root.unmount()
 }

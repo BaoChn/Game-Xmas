@@ -8,7 +8,9 @@ function tour() {
     game: {
       audio: { play() {} },
       sync() {},
-      ui() {},
+      ui(event) {
+        if (event.travel) this.scene = event.travel
+      },
       bag: { gift: 0 },
       action(id) {
         this.last = id
@@ -36,16 +38,23 @@ test('A shop visit can be cancelled and a letter pays out only once', () => {
   assert.equal(t.letter, undefined)
   visit(t, { id: 'post' })
   choose(t)
+  assert.equal(t.game.scene, 'post')
+  visit(t, { id: 'desk' })
+  choose(t)
+  assert.equal(t.game.scene, 'snow')
   assert.equal(t.letter, 'out')
   assert.equal(t.events.at(-1), 'bakery')
   visit(t, { id: 'bakery' })
   choose(t)
+  assert.equal(t.game.scene, 'bakery')
+  visit(t, { id: 'counter' })
+  choose(t)
   assert.equal(t.letter, 'done')
   assert.equal(t.game.bag.gift, 1)
-  visit(t, { id: 'bakery' })
+  visit(t, { id: 'counter' })
   choose(t)
   assert.equal(t.game.bag.gift, 1)
-  visit(t, { id: 'post' })
+  visit(t, { id: 'desk' })
   assert.notEqual(t.prompt.story[2], 'letter')
 })
 

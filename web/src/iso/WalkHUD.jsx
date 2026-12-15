@@ -19,7 +19,7 @@ export function WalkMarks({ game, state }) {
     const { id } = spot
     const lamp = lanterns[id]
     const label = lamp
-      ? (state.lamps[id] ? '熄灭' : '点亮') + lamp[2]
+      ? (state.lamps[id] ? '熄灭' : '点亮') + lamp
       : id === 'fire' && state.hasGift
         ? '拾取礼物'
         : id === 'flame'
@@ -140,6 +140,12 @@ export function WalkHUD({ game, destination }) {
           <kbd>S</kbd>
           <kbd>D</kbd>移动
         </span>
+        {tour.view.orbit && (
+          <span>
+            <kbd>Q</kbd>
+            <kbd>R</kbd>旋转
+          </span>
+        )}
         <span>
           <kbd>E</kbd>互动
         </span>
@@ -155,7 +161,7 @@ export function WalkHUD({ game, destination }) {
           game.audio.play('tap')
           if (!active && !game.zoom && innerWidth < 800) {
             tour.follow = true
-            if (!game.classic) game.setZoom(innerWidth < innerHeight ? 63 : 35)
+            game.setZoom(innerWidth < innerHeight ? 63 : 35)
           }
           toggle(!active)
         }}

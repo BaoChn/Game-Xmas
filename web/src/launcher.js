@@ -1,7 +1,7 @@
 // This entry is visible before the game modules or the selected scene load.
 const worlds = {
-  iso: { mode: '2.5D', name: '等轴小镇', hint: '换上新装，漫步小镇，结识邻居' },
-  classic: { mode: '3D', name: '沉浸雪夜', hint: '走进小屋，在炉火旁陪陪小猫' },
+  iso: { mode: '2.5D', name: '等轴小镇', hint: '穿上新装，俯瞰街巷，寻访邻居' },
+  three: { mode: '3D', name: '漫游小镇', hint: '转动镜头，穿过雪街，走进商店' },
 }
 
 // Two layers of evergreens frame the pictures without fetching background art.
