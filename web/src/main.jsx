@@ -1,20 +1,18 @@
+import { WalkMarks, WalkHUD, Conversation } from './iso/WalkHUD'
 import { art, previews } from './art'
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Camera,
-  LampWallDown,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
-  DoorOpen,
   Minus,
   Plus,
   RotateCcw,
   X,
   Backpack,
-  PawPrint,
   ArrowLeft,
   Star,
   BookOpen,
@@ -29,78 +27,31 @@ import { Adventure } from './adventure'
 import { ChristmasAudio } from './audio'
 import { defaults, read, save, scenes, items, clamp } from './data'
 import { Popup, Slider, Icon } from './panels'
-import { lanterns, snowySpot } from './snowPlay'
 import { SnowHUD, SnowChat } from './SnowHUD'
 import { Unbox } from './Unbox'
 import { PlayHUD } from './PlayHUD'
 import './style.css'
 import './play.css'
+import './iso/walk.css'
 
-const actionName = {
-  door: '进入小屋',
-  man: '问候雪人',
-  little: '和小雪说话',
-  cat: '陪猫咪玩',
-  pine: '点亮树灯',
-  glass: '查看水晶球',
-  tree: '装扮圣诞树',
-  fire: '壁炉礼物',
-  window: '回到室外',
-  wind: '拧动发条',
-  photo: '更换照片',
-  flame: '点燃蜡烛',
-}
-const markers = {
-  snow: [
-    ['door', 991, 588, true],
-    ['man', 207, 658],
-    ['pine', 401, 479],
-    ...Object.entries(lanterns).map(([id, [x, y]]) => [id, x, y]),
-    ['little', ...snowySpot],
-  ],
-  room: [
-    ['glass', 1119, 663, true],
-    ['tree', 302, 368],
-    ['fire', 804, 486],
-    ['cat', 1387, 424],
-    ['window', 1457, 277],
-  ],
-  globe: [
-    ['wind', 1146, 691, true],
-    ['photo', 253, 472],
-    ['flame', 1346, 472],
-  ],
-}
+const detailMarks = [
+  ['wind', 1146, 691, '拧动发条'],
+  ['photo', 253, 472, '更换照片'],
+  ['flame', 1346, 472, '点燃蜡烛'],
+]
 
 function SceneMarks({ g, state }) {
-  const { scene, edit, mini, lit, hasGift } = state
-  if (edit || mini || state.chat) return null
-  return markers[scene].map(([id, x, y, primary]) => {
-    if (id === 'little' && !state.snowy) return null
-    const lamp = lanterns[id]
-    const label = lamp
-      ? (state.lamps?.[id] === false ? '点亮' : '熄灭') + lamp[2]
-      : lit && id === 'flame'
-        ? '吹灭蜡烛'
-        : hasGift && id === 'fire'
-          ? '拾取礼物'
-          : actionName[id]
-    const Symbol = lamp
-      ? LampWallDown
-      : id === 'cat'
-        ? PawPrint
-        : id === 'door'
-          ? DoorOpen
-          : id === 'glass'
-            ? Sparkles
-            : id === 'wind'
-              ? RotateCcw
-              : Star
+  if (state.edit || state.mini || state.chat || state.prompt) return null
+  if (state.exploring) return <WalkMarks game={g.current} state={state} />
+  if (state.scene !== 'globe') return null
+  return detailMarks.map(([id, x, y, name]) => {
+    const label = state.lit && id === 'flame' ? '吹灭蜡烛' : name
+    const Symbol = id === 'wind' ? RotateCcw : Star
     return (
       <button
         key={id}
         aria-label={label}
-        className={'mark ' + (primary ? 'main-mark ' : '') + id}
+        className={'mark ' + (id === 'wind' ? 'main-mark ' : '') + id}
         data-action={id}
         style={id === 'wind' ? { left: 'var(--key-x)', top: 'var(--key-y)' } : { left: x, top: y }}
         onFocus={() => {
@@ -224,7 +175,7 @@ function App() {
     audio = useRef(),
     timer = useRef(),
     actions = useRef()
-  const { scene, mini, edit, zoom, bag, chat } = state
+  const { scene, mini, edit, zoom, bag, chat, exploring, prompt } = state
   const mode = mini || edit
   const sound = (name) => audio.current?.play(name)
   function notice(message, reward) {
@@ -300,6 +251,7 @@ function App() {
     if (popup) open(null)
     else if (menu) setMenu(false)
     else if (chat) g.current.closeChat()
+    else if (prompt || state.destination) g.current.tour.close()
     else if (mode) g.current.leaveMode()
     else if (zoom > 0) g.current.setZoom(0)
     else if (scene !== 'snow') travel(scene === 'room' ? 'snow' : 'room')
@@ -345,6 +297,14 @@ function App() {
     if (chat && ['Enter', 'Space', 'KeyE'].includes(k)) {
       e.preventDefault()
       if (!e.repeat) game.enter('snowman', chat === 'little')
+      return
+    }
+    if (exploring && ['Space', 'KeyE', 'Enter'].includes(k)) {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (k === 'Space' && !prompt) game.tour.jump()
+        else game.interact()
+      }
       return
     }
     if (mini) {
@@ -401,13 +361,13 @@ function App() {
         update({ muted: !config.muted })
         break
       case 'KeyC':
-        if (!mode && scene === 'room') game.action('cat')
+        if (!mode && scene === 'room') game.tour.travel('cat')
         break
       case 'KeyN':
-        if (!mode && scene === 'snow') game.action('man')
+        if (!mode && scene === 'snow') game.tour.travel('man')
         break
       case 'KeyF':
-        if (!mode && scene === 'snow') game.action('sleigh')
+        if (!mode && scene === 'snow') game.tour.travel('sleigh')
         break
       case 'Digit1':
       case 'Digit2':
@@ -450,9 +410,9 @@ function App() {
     if (game.objects.renderer) loaded(true)
     for (const id of game.objects.renderer
       ? ['items', 'hud']
-      : ['snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat', 'lamps']) {
+      : ['town', 'lodge', 'transit', 'snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat', 'lamps']) {
       const img = new Image()
-      if (id === 'snow' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
+      if (id === 'town' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
       img.src = art[id]
     }
     return () => {
@@ -476,7 +436,7 @@ function App() {
   }, [popup, menu, unbox])
   return (
     <main
-      className={ready ? 'ready' : 'loading'}
+      className={(ready ? 'ready' : 'loading') + (exploring ? ' roaming' : '')}
       onPointerDown={(e) => {
         if (menu && !e.target.closest('.places')) setMenu(false)
         if (e.target.closest('button')) e.preventDefault()
@@ -496,10 +456,15 @@ function App() {
         onContextMenu={(e) => e.preventDefault()}
       >
         <div className={'world ' + scene}>
-          {!mini && photo && scene !== 'snow' && (
+          {!exploring && !mini && photo && scene !== 'snow' && (
             <img className="portrait" src={art[photo] || photo} alt="相框照片" draggable={false} />
           )}
           <canvas className="fx" />
+          {exploring && (
+            <div className="iso-hero">
+              <ChevronDown strokeWidth={4} size={17} />
+            </div>
+          )}
           {config.hints && <SceneMarks g={g} state={state} />}
           <div className="cursor" hidden />
         </div>
@@ -551,13 +516,18 @@ function App() {
           </button>
         ) : (
           scene !== 'snow' && (
-            <button className="back wood" onClick={() => travel(scene === 'room' ? 'snow' : 'room')}>
+            <button
+              className="back wood"
+              onClick={() => (scene === 'room' ? g.current.tour.travel('window') : travel('room'))}
+            >
               <ArrowLeft size={16} />
               返回{scene === 'room' ? '庭院' : '客厅'}
             </button>
           )
         ))}
-      {chat ? (
+      {prompt ? (
+        <Conversation game={g.current} prompt={prompt} />
+      ) : chat ? (
         <SnowChat key={chat} game={g.current} />
       ) : mini === 'snowman' ? (
         <SnowHUD game={g.current} />
@@ -567,25 +537,31 @@ function App() {
         <Editor game={g.current} count={state.count} />
       ) : (
         <>
-          <div className="keys">
-            <span>
-              <kbd>W</kbd>
-              <kbd>A</kbd>
-              <kbd>S</kbd>
-              <kbd>D</kbd>移动
-            </span>
-            <span>
-              <kbd>E</kbd>互动
-            </span>
-          </div>
-          <div className="mobile-nav">
-            <button aria-label="上一个互动点" onClick={() => focusBy(-1)}>
-              <ChevronLeft />
-            </button>
-            <button aria-label="下一个互动点" onClick={() => focusBy(1)}>
-              <ChevronRight />
-            </button>
-          </div>
+          {exploring ? (
+            <WalkHUD game={g.current} destination={state.destination} />
+          ) : (
+            <>
+              <div className="keys">
+                <span>
+                  <kbd>W</kbd>
+                  <kbd>A</kbd>
+                  <kbd>S</kbd>
+                  <kbd>D</kbd>移动
+                </span>
+                <span>
+                  <kbd>E</kbd>互动
+                </span>
+              </div>
+              <div className="mobile-nav">
+                <button aria-label="上一个互动点" onClick={() => focusBy(-1)}>
+                  <ChevronLeft />
+                </button>
+                <button aria-label="下一个互动点" onClick={() => focusBy(1)}>
+                  <ChevronRight />
+                </button>
+              </div>
+            </>
+          )}
           <div className="zoom wood">
             <button aria-label="缩小" onClick={() => g.current.setZoom(zoom - 10)}>
               <Minus />
@@ -614,7 +590,8 @@ function App() {
       )}
       {popup && (
         <Popup
-          type={popup}
+          type={popup === 'wardrobe' ? 'bag' : popup}
+          closet={popup === 'wardrobe'}
           game={g.current}
           close={() => open(null)}
           config={config}
@@ -639,4 +616,6 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+root.render(<App />)
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())

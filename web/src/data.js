@@ -1,6 +1,6 @@
 export const W = 1672,
   H = 941
-export const scenes = { snow: '雪夜小屋', room: '暖炉客厅', globe: '水晶之梦' }
+export const scenes = { snow: '圣诞小镇', room: '暖炉客厅', globe: '水晶之梦' }
 export const items = [
   '礼物',
   '圣诞彩球',

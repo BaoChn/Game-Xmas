@@ -1,0 +1,197 @@
+import { drawTransit } from './transit'
+import { Color, Matrix4, Vector3 } from 'three'
+import { art } from '../art'
+import { spriteBoxes } from '../data'
+import { drawLittleSnow } from '../snowFallback'
+import { drawHouseCat } from '../visit'
+import { drawAvatar } from './avatar2d'
+import { frameFor, isoPoint } from './map'
+
+function image(source) {
+  const img = new Image()
+  img.src = source
+  return img
+}
+
+function oval(c, x, y, rx, ry, fill) {
+  c.beginPath()
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+  c.fillStyle = fill
+  c.fill()
+}
+
+function glow(c, x, y, r, color) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r)
+  g.addColorStop(0, color)
+  g.addColorStop(1, 'transparent')
+  oval(c, x, y, r, r, g)
+}
+
+// The actor uses pixel units for the minimum outline width even in a zoomed view.
+function figure(c, p, scale, walker, x, y, z, look, motion) {
+  const [sx, sy] = p(x, walker.groundAt(x, z), z)
+  const radius = scale * (motion.air ? 0.38 : 0.55)
+  c.save()
+  c.translate(sx, sy)
+  c.scale(1, 0.53)
+  glow(c, 0, 0, radius * 1.46, '#1c102b9c')
+  c.restore()
+  drawAvatar(c, ...p(x, y, z), scale * (motion.hero ? 1.86 : 1.68), look, motion)
+}
+
+function town(c, p, scale, { game, map, walker, spots }) {
+  map.transit ??= image(art.transit)
+  drawTransit(c, p, scale, map, map.transit, frameFor(false), game.t)
+  // These bulbs are on in the plate. Darken only the switched-off panes.
+  for (const {
+    id,
+    at: [x, z],
+  } of spots) {
+    if (game.lamps?.[id] !== false) continue
+    const [u, v] = p(x, walker.groundAt(x, z) + 2.26, z)
+    c.save()
+    c.translate(u, v)
+    c.scale(scale, scale)
+    glow(c, 0, 0, 0.82, '#071633a0')
+    c.fillStyle = '#283954'
+    c.beginPath()
+    c.moveTo(-0.35, -0.34)
+    c.quadraticCurveTo(0, 0.03, 0.35, -0.34)
+    c.lineTo(0.27, 0.16)
+    c.quadraticCurveTo(0, 0.51, -0.27, 0.16)
+    c.closePath()
+    c.fill()
+    c.fillStyle = '#836548'
+    c.fillRect(-0.02, -0.15, 0.04, 0.45)
+    c.restore()
+  }
+  if (game.snowy)
+    drawLittleSnow(
+      c,
+      ...p(1.5, 0, 8.3),
+      scale * 0.688,
+      game.t,
+      game.snowy,
+      undefined,
+      Math.min(1, game.wave / 1.2),
+    )
+  if (game.magic > 0) glow(c, ...p(0, 7.8, 0), scale * (1.4 + 0.53 * Math.sin(game.t * 5)), '#fff3a5da')
+  for (const { actor, spot, state } of map.people) {
+    const { x, y, z } = actor.object.position
+    figure(c, p, scale, walker, x, y, z, spot.look, state)
+  }
+}
+
+// Project the frame's actual corners, so replacing its photo or moving the
+// camera uses the same plane as the raycaster and the WebGL scene.
+function picture(c, p, frame, photo) {
+  const mesh = frame.children.find((o) => o.geometry?.isPlaneGeometry || o.geometry?.type === 'PlaneGeometry')
+  if (!mesh || !photo.naturalWidth) return
+  const { width, height } = mesh.geometry.parameters
+  function corner(x, y) {
+    const pos = new Vector3(x * width, y * height, 0).applyMatrix4(mesh.matrixWorld)
+    return p(pos.x, pos.y, pos.z)
+  }
+  const [x, y] = corner(-0.5, 0.5)
+  const [a, b] = corner(0.5, 0.5)
+  const [u, v] = corner(-0.5, -0.5)
+  c.save()
+  c.transform(a - x, b - y, u - x, v - y, x, y)
+  c.drawImage(photo, 0, 0, 1, 1)
+  c.restore()
+}
+
+function lodge(c, p, scale, { game, map }) {
+  const { t, cat } = game
+  const nodes = (map.fixtures ??= Object.fromEntries(map.hits.map((o) => [o.userData.action, o])))
+  if (game.photo !== map.pictureSource) {
+    map.pictureSource = game.photo
+    map.photo = game.photo && image(game.photo)
+  }
+  if (map.photo && nodes.frame) picture(c, p, nodes.frame, map.photo)
+  if (game.lit && nodes.flame) {
+    for (let i = -1; i <= 1; i++) {
+      const pos = new Vector3(i * 0.339, i ? 1.446 : 1.619, 0).applyMatrix4(nodes.flame.matrixWorld)
+      const [x, y] = p(pos.x, pos.y, pos.z)
+      glow(c, x, y, 0.76 * scale, '#ffad49a6')
+      oval(c, x, y, 0.069 * scale, (0.16 + 0.025 * Math.sin(t * 10 + i)) * scale, '#fff9bd')
+    }
+  }
+  if (game.gift) {
+    map.gifts ??= image(art.items)
+    const [x, y] = p(-5.82, 0.58 + Math.max(0, 1 - game.gift.age * 1.7) * 1.25, -3.64)
+    glow(c, x, y, 1.2 * scale, '#ffdc52c4')
+    if (map.gifts.naturalWidth)
+      c.drawImage(map.gifts, ...spriteBoxes[0], x - 0.7 * scale, y - 0.7 * scale, scale * 1.4, scale * 1.4)
+  }
+  const balls = nodes.tree?.getObjectByProperty('isInstancedMesh', true)
+  if (balls?.count) {
+    const matrix = new Matrix4(),
+      pos = new Vector3(),
+      color = new Color()
+    for (let i = 0; i < balls.count; i++) {
+      balls.getMatrixAt(i, matrix)
+      balls.getColorAt(i, color)
+      pos.setFromMatrixPosition(matrix).applyMatrix4(balls.matrixWorld)
+      const [x, y] = p(pos.x, pos.y, pos.z)
+      oval(c, x, y, scale * 0.17, scale * 0.17, color.getStyle())
+      oval(c, x - 0.05 * scale, y - 0.07 * scale, scale * 0.048, scale * 0.048, '#fff6ca')
+    }
+  }
+  const toy = nodes.cat?.children.find((o) => o.visible && o.isGroup && o.scale.x > 1)
+  if (toy && cat) {
+    const pos = new Vector3().setFromMatrixPosition(toy.matrixWorld)
+    const [x, y] = p(pos.x, pos.y, pos.z)
+    const size = scale * toy.scale.x * 0.89
+    const projected = [x, y - size * (0.53 - (cat.pose.sleep || 0) * 0.27), size]
+    drawHouseCat(c, { t, cat: { pose: cat.pose, breed: cat.breed, projected } })
+  }
+}
+
+export function paintDiorama(canvas, tour) {
+  const {
+    map,
+    walker: w,
+    center: [cx, cy],
+    span,
+    game,
+  } = tour
+  // Raycasts still use the live 3D transforms even without renderer.render().
+  map.scene.updateMatrixWorld()
+  const c = canvas.getContext('2d')
+  const sx = canvas.width / span[0],
+    sy = canvas.height / span[1]
+  const ox = canvas.width * 0.5 - sx * cx,
+    oy = canvas.height * 0.5 - sy * cy
+  function project(x, y, z) {
+    const [u, v] = isoPoint(x, y, z)
+    return [ox + u * sx, oy + v * sy]
+  }
+  c.save()
+  c.drawImage(map.sky, 0, 0, canvas.width, canvas.height)
+  const { width, height, mid } = frameFor(map.room)
+  const plate = (map.plate ??= image(map.room ? art.lodge : art.town))
+  if (plate.naturalWidth)
+    c.drawImage(plate, ox - width * sx * 0.5, oy + (mid - height * 0.5) * sy, width * sx, height * sy)
+  if (map.room) lodge(c, project, sy, tour)
+  else town(c, project, sy, tour)
+  if (w.goal) {
+    const { position, scale } = map.target
+    const [x, y] = project(position.x, position.y, position.z)
+    const r = 0.44 * scale.x * sy
+    c.beginPath()
+    c.ellipse(x, y, r, r * Math.SQRT1_2, 0, 0, Math.PI * 2)
+    c.lineWidth = Math.max(1.5, 0.088 * sy)
+    c.strokeStyle = '#ffb42a'
+    c.stroke()
+  }
+  figure(c, project, sy, w, w.x, w.y, w.z, tour.look, {
+    yaw: w.yaw,
+    speed: w.speed,
+    stride: w.stride,
+    air: w.air,
+    wave: tour.wave,
+    hero: true,
+  })
+  c.restore()
+}

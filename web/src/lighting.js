@@ -105,9 +105,14 @@ export class Scenery {
       uniforms.inside.value = game.scene === 'room' ? 1 : 0
       renderer.setRenderTarget(this.stage)
       renderer.render(scene, camera)
-      renderer.setRenderTarget(this.graded)
-      this.quad.material = this.grade
-      renderer.render(this.quad, this.lens)
+      // The depth-of-field shader uses perspective depth. Keep the entire
+      // orthographic playfield sharp, including treads and distant doors.
+      if (!camera.isOrthographicCamera) {
+        renderer.setRenderTarget(this.graded)
+        this.quad.material = this.grade
+        renderer.render(this.quad, this.lens)
+      }
+      this.copy.uniforms.image.value = camera.isOrthographicCamera ? this.stage.texture : this.graded.texture
       renderer.setRenderTarget(null)
     }
     this.quad.material = this.copy

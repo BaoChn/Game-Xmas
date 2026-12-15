@@ -213,7 +213,21 @@ export class Effects {
     const { t } = game
     c.clearRect(0, 0, W, H)
     c.save()
-    if (!game.objects.renderer) this.fallback(game)
+    if (game.exploring && game.scene === 'snow') {
+      c.fillStyle = '#f6faff'
+      const n = game.config.snow * [2.6, 4.3, 5.2][game.config.quality]
+      for (let i = 0; i < n; i++) {
+        const [x0, y0, z, phase] = this.snow[i]
+        const x = (x0 + sin(t * 0.58 + phase) * 23 + t * (10 * z + 6)) % W
+        const y = (y0 + t * (21 + z * 38)) % H
+        c.globalAlpha = 0.33 + 0.5 * z
+        c.beginPath()
+        c.arc(x, y, 0.85 + z * 2.1, 0, tau)
+        c.fill()
+      }
+      c.globalAlpha = 1
+    }
+    if (!game.objects.renderer && !game.exploring) this.fallback(game)
     c.globalCompositeOperation = 'lighter'
     for (const p of this.particles) {
       p.age += dt

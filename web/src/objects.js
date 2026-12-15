@@ -46,10 +46,10 @@ export class Objects {
     this.canvas.className = 'volume'
     parent.append(this.canvas)
     this.anchors = {}
-    const context = this.canvas.getContext('webgl2', { antialias: false, alpha: false })
+    const context = this.canvas.getContext('webgl2', { antialias: true, alpha: false })
     if (!context) return
     parent.dataset.renderer = 'webgl2'
-    this.renderer = new T.WebGLRenderer({ canvas: this.canvas, context, antialias: false, alpha: false })
+    this.renderer = new T.WebGLRenderer({ canvas: this.canvas, context, antialias: true, alpha: false })
     this.camera = new T.PerspectiveCamera(42, W / H, 10, 12000)
     this.scenery = new Scenery()
     this.ray = new T.Raycaster()
@@ -61,14 +61,17 @@ export class Objects {
     this.env = pmrem.fromScene(room, 0, 0.1, 100, { size: 64 })
     room.dispose()
     pmrem.dispose()
-    this.santa = makeSleigh()
-    moving(this.santa.object)
   }
 
-  show(scene, quality) {
+  show(scene, quality, exploring = false) {
     this.current = scene
     this.quality = quality
     this.anchors = {}
+    if (exploring) {
+      this.canvas.hidden = false
+      this.canvas.style.visibility = 'visible'
+      return
+    }
     if (!this.renderer) {
       this.canvas.hidden = scene === 'room'
       const globe = scene === 'globe'
@@ -81,7 +84,11 @@ export class Objects {
     }
     if (!this.cache[scene]) {
       this.cache[scene] = buildScene(scene, this.env.texture)
-      if (scene === 'snow') this.cache.snow.scene.add(this.santa.object)
+      if (scene === 'snow') {
+        this.santa = makeSleigh()
+        moving(this.santa.object)
+        this.cache.snow.scene.add(this.santa.object)
+      }
     }
     this.active = this.cache[scene]
   }
@@ -218,15 +225,34 @@ export class Objects {
   }
   draw(game, photo) {
     if (game.mini) return this.play(game, photo)
+    if (game.exploring) {
+      if (this.renderer) this.lens(game)
+      else {
+        const ratio = Math.min(1.6, [960, 1600, 2304][this.quality] / Math.max(game.lastW, game.lastH))
+        const w = Math.round(game.lastW * ratio),
+          h = Math.round(game.lastH * ratio)
+        if (this.canvas.width !== w || this.canvas.height !== h) {
+          this.canvas.width = w
+          this.canvas.height = h
+        }
+        Object.assign(this.canvas.style, {
+          width: game.visibleWidth + 'px',
+          height: game.visibleHeight + 'px',
+          left: game.left + 'px',
+          top: game.top + 'px',
+        })
+      }
+      return game.tour.draw(game.delta)
+    }
     if (!this.renderer) {
       const { orb, sleigh: s, t, energy, angle } = game
       const globe = this.current === 'globe'
-      this.canvas.style.visibility = globe || s.active ? '' : 'hidden'
+      this.canvas.style.visibility = globe || s?.active ? '' : 'hidden'
       if (this.current === 'room') {
         this.anchors.cat = game.cat.projected.slice(0, 2)
         return
       }
-      if (!globe && !s.active) return
+      if (!globe && !s?.active) return
       const size = globe ? 696 * orb.size : s.size
       const w = size * this.w,
         h = size * this.h

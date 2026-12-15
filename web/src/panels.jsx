@@ -1,3 +1,5 @@
+import { Wardrobe } from './iso/Wardrobe'
+import { Shirt, Mail } from 'lucide-react'
 import { art, previews } from './art'
 import React, { useState, useRef } from 'react'
 import {
@@ -130,11 +132,11 @@ function Settings({ config, update }) {
 
 const chapters = [
   {
-    title: '雪夜奇遇',
+    title: '小镇奇遇',
     img: 'snow',
     caption: '初雪降临，循着灯火来敲门吧。',
     tips: [
-      ['在夜空作画', '点星空放烟花，轻触门灯就能点亮或熄灭。点红门，去客厅找小猫。'],
+      ['在夜空作画', '点夜空放烟花，点路灯开关灯光。点红色小屋，走到门前就能进屋。'],
       [
         '当一回圣诞老人',
         '点雪橇或按 F。左右滑动或按 A、D 换道，上滑或按空格躲冰晶。穿过三个金环，满血攒够 500 分拿三星。',
@@ -171,8 +173,8 @@ const chapters = [
     caption: '收集八件纪念品，点亮你的圣诞夜。',
     tips: [
       ['走近细节', '用滚轮、双指或下方滑杆缩放，拖动画面环顾。按 + 和 − 也可以缩放。'],
-      ['操控小光星', 'WASD 或方向键移动光星，按 E 互动。数字键 1、2、3 切换场景，P 暂停飞行。'],
-      ['随时查看', '按 B 查看收藏、用礼盒和圣诞袜换鱼饼。H 翻开手记，M 静音，Esc 返回。'],
+      ['漫步小镇', '点居民或物件，走近后互动。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
+      ['随时查看', '按 B 打开背包，选「角色」换装。数字键 1、2、3 切换场景，M 静音，Esc 返回。'],
     ],
   },
 ]
@@ -220,8 +222,8 @@ function Guide({ page, turn }) {
   )
 }
 
-function Bag({ bag, collected, close, useItem, flying }) {
-  const [tab, switchTab] = useState('bag')
+function Bag({ bag, collected, close, useItem, flying, game, closet }) {
+  const [tab, switchTab] = useState(closet ? 'wardrobe' : 'bag')
   return (
     <>
       <h2>圣诞背包</h2>
@@ -234,8 +236,14 @@ function Bag({ bag, collected, close, useItem, flying }) {
           <Gift />
           收藏 {collected.length}/8
         </button>
+        <button aria-pressed={tab === 'wardrobe'} onClick={() => switchTab('wardrobe')}>
+          <Shirt />
+          角色
+        </button>
       </nav>
-      {tab === 'collection' ? (
+      {tab === 'wardrobe' ? (
+        <Wardrobe game={game} />
+      ) : tab === 'collection' ? (
         <Collection collected={collected} close={close} />
       ) : (
         <>
@@ -284,7 +292,21 @@ function Bag({ bag, collected, close, useItem, flying }) {
             <Trophy size={17} />
             飞行最高分 {bag.best}　·　已投喂 {bag.fed} 次
           </small>
-          <p className="privacy">驾驶雪橇收集物品，也能在壁炉旁拾取礼盒。</p>
+          {game.tour.letter === 'out' && game.exploring && game.scene === 'snow' ? (
+            <button
+              className="letter-task"
+              onClick={() => {
+                close()
+                game.tour.travel('bakery')
+              }}
+            >
+              <Mail size={18} />
+              金星邀请信 · 送往姜饼面包房
+              <ChevronRight size={16} />
+            </button>
+          ) : (
+            <p className="privacy">驾驶雪橇收集物品，也能在壁炉旁拾取礼盒。</p>
+          )}
         </>
       )}
     </>

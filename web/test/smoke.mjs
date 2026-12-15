@@ -15,6 +15,10 @@ async function exercise(page, url) {
     page.waitForFunction((n) => JSON.parse(localStorage.getItem('xmas.collection') || '[]').length === n, n)
   const saved = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem('xmas.' + k)), key)
   const press = (key) => page.keyboard.press(key)
+  const position = () =>
+    page
+      .locator('.iso-hero[data-x][data-y][data-z]')
+      .evaluate(({ dataset }) => [+dataset.x, +dataset.y, +dataset.z])
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
@@ -43,14 +47,42 @@ async function exercise(page, url) {
   assert.equal(await page.getByLabel('缩放').inputValue(), '10')
   await button('缩小').click()
 
-  // The camera applies zoom on the next game frame. Wait until the moon is
-  // back in view before sampling its coordinates, clear of the moving sleigh.
-  await page.waitForFunction(() => {
-    const world = document.querySelector('.world.snow')
-    return Math.abs(world.getBoundingClientRect().width - window.innerWidth) < 1
-  })
-  const scene = await page.locator('.world.snow').boundingBox()
-  await page.mouse.click(scene.x + scene.width * 0.23, scene.y + scene.height * 0.155)
+  // Confirm that screen-right input moves diagonally in the orthographic world.
+  const start = await position()
+  await page.keyboard.down('d')
+  try {
+    await page.waitForFunction(([x, , z]) => {
+      const p = document.querySelector('.iso-hero').dataset
+      return +p.x > x + 0.13 && +p.z < z - 0.13
+    }, start)
+  } finally {
+    await page.keyboard.up('d')
+  }
+
+  await button('打开背包').click()
+  await button('角色').click()
+  assert.equal(await button('圣诞老人').getAttribute('aria-pressed'), 'true')
+  for (const choice of ['女', '栗色短发', '小镇邮差']) await button(choice).click()
+  const appearance = { gender: 1, hair: 1, outfit: 2 }
+  assert.deepEqual(await saved('avatar'), appearance)
+  await page.getByRole('img', { name: '角色预览，女，栗色短发，小镇邮差' }).waitFor()
+  await button('关闭').click()
+
+  // An NPC can keep walking while Playwright waits for a stable element.
+  // Tap its projected center and verify that the conversation waits for arrival.
+  const [x0, , z0] = await position()
+  const elf = await button('精灵米娅').boundingBox()
+  await page.mouse.click(elf.x + elf.width / 2, elf.y + elf.height / 2)
+  assert.equal(await button('去找阿松').isVisible(), false)
+  await button('去找阿松').waitFor()
+  const [x1, , z1] = await position()
+  assert(Math.hypot(x1 - x0, z1 - z0) > 3)
+  await press('Escape')
+  await button('去找阿松').waitFor({ state: 'hidden' })
+  console.log('Isometric walking, wardrobe and NPC interaction OK')
+
+  const viewport = page.viewportSize()
+  await page.mouse.click(viewport.width * 0.15, viewport.height * 0.3)
   await count(1)
   await button('问候雪人').click()
   await count(2)
@@ -81,27 +113,16 @@ async function exercise(page, url) {
   // Verify each toggle independently, then leave a mixed state to check after reload.
   const lamps = { leftLamp: true, rightLamp: true, leftWall: true, rightWall: true }
   const labels = { leftLamp: '左路灯', rightLamp: '右路灯', leftWall: '左壁灯', rightWall: '右壁灯' }
-  for (const key of [...Object.keys(lamps), 'leftLamp', 'rightWall']) {
+  // Test both directions while nearby, so the walk only climbs the stairs once.
+  for (const key of ['leftLamp', 'leftLamp', 'rightLamp', 'leftWall', 'rightWall', 'rightWall']) {
     await button((lamps[key] ? '熄灭' : '点亮') + labels[key]).click()
     lamps[key] = !lamps[key]
     await button((lamps[key] ? '熄灭' : '点亮') + labels[key]).waitFor()
     assert.deepEqual(await saved('lamps'), lamps)
   }
   console.log('Snowman building, outfit editing and four independent lights OK')
-  if (!fallback) {
-    // Foreground parallax at the widest view is only possible in the 3D scene.
-    const man = button('问候雪人')
-    const before = (await man.boundingBox()).x
-    await page.mouse.move(650, 570)
-    await page.mouse.down()
-    await page.mouse.move(820, 570)
-    await page.mouse.up()
-    await page.waitForFunction(
-      (x) => Math.abs(document.querySelector('.man').getBoundingClientRect().x - x) > 12,
-      before,
-    )
-  }
   await press('f')
+  await button('登上雪橇').click()
   const buttonBox = await button('开始飞行').boundingBox()
   assert(
     Math.abs(buttonBox.x + buttonBox.width / 2 - 640) < 1 &&
@@ -145,6 +166,7 @@ async function exercise(page, url) {
   console.log('Flight, three rings, backpack and exchanges OK')
 
   await button('进入小屋').click()
+  await button('进屋').click()
   await page.locator('.world.room').waitFor()
   // A gift may already have arrived on the fireplace timer.
   if (await button('壁炉礼物').isVisible()) await button('壁炉礼物').click()
@@ -178,6 +200,7 @@ async function exercise(page, url) {
   await press('Escape')
   console.log('Hearth, dressing, cat interaction and throw OK')
   await button('查看水晶球').click()
+  await button('靠近水晶球').click()
   const key = await button('拧动发条').boundingBox()
   await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
   await page.mouse.down()
@@ -218,8 +241,49 @@ async function exercise(page, url) {
   assert.equal(await saved('breed'), 'ragdoll')
   await button('打开背包').click()
   await button('收藏 8/8').waitFor()
+  await button('角色').click()
+  for (const choice of ['女', '栗色短发', '小镇邮差']) {
+    assert.equal(await button(choice).getAttribute('aria-pressed'), 'true')
+  }
+  assert.deepEqual(await saved('avatar'), appearance)
   await press('Escape')
   assert.equal((await saved('settings')).quality, 0)
+  // Use a touch-enabled portrait layout and sample the height before, during
+  // and after the jump. This catches a button wired only to a cosmetic pose.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button('控制栏').tap()
+  const [, ground] = await position()
+  await button('跳跃').tap()
+  await page.waitForFunction((y) => Number(document.querySelector('.iso-hero').dataset.y) > y + 0.1, ground)
+  await page.waitForFunction((y) => Number(document.querySelector('.iso-hero').dataset.y) === y, ground)
+  // Drag the virtual stick on a real touch stream, including release.
+  const stick = await page.getByRole('group', { name: '虚拟摇杆' }).boundingBox()
+  const [x2, , z2] = await position()
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, offset) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd' ? [] : [{ x: stick.x + stick.width * offset, y: stick.y + stick.height / 2 }],
+    })
+  await touch('touchStart', 0.5)
+  try {
+    await touch('touchMove', 0.13)
+    await page.waitForFunction(
+      ([x, z]) => {
+        const p = document.querySelector('.iso-hero').dataset
+        return +p.x < x - 0.13 && +p.z > z + 0.13
+      },
+      [x2, z2],
+    )
+  } finally {
+    await touch('touchEnd')
+    await cdp.detach()
+  }
+  await button('控制栏').tap()
+  await button('跳跃').waitFor({ state: 'hidden' })
+  await page.setViewportSize(viewport)
+  console.log('Mobile controls and jump landing OK')
   await press('3')
   await button('吹灭蜡烛').waitFor()
   await page.locator('.portrait').evaluate((img) => img.decode())
@@ -250,7 +314,7 @@ try {
   console.log(
     'Smoke passed:',
     fallback ? 'Canvas 2D' : 'WebGL2',
-    '· all 8 gifts, settings, guide, reload, touch',
+    '· town, wardrobe, controls, all 8 gifts, settings, guide, reload, touch',
   )
 } finally {
   await Promise.all([browser?.close(), server?.close()])
