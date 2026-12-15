@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node build/cdn.js",
     "preview": "vite preview",
     "offline": "vite build --mode offline",
     "test": "node --test test/*.test.mjs && node test/smoke.mjs",

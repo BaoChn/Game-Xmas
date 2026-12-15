@@ -225,7 +225,7 @@ export class Objects {
   }
   draw(game, photo) {
     if (game.mini) return this.play(game, photo)
-    if (game.exploring) {
+    if (game.isometric) {
       if (this.renderer) this.lens(game)
       else {
         const ratio = Math.min(1.6, [960, 1600, 2304][this.quality] / Math.max(game.lastW, game.lastH))
@@ -275,6 +275,7 @@ export class Objects {
       if (!node.visible) delete this.anchors[name]
       else this.anchors[name] = this.project(node)
     }
+    if (game.exploring) game.tour.draw(game.delta)
   }
 
   dispose() {
@@ -294,5 +295,6 @@ export class Objects {
     this.scenery.dispose()
     this.env.dispose()
     this.renderer.dispose()
+    this.renderer.forceContextLoss()
   }
 }

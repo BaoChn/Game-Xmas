@@ -24,10 +24,20 @@ async function exercise(page, url) {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
 
-  // Test the complete local fallback without contacting the deployment CDN.
-  await page.route('http://cdn.baow.cn/app/xmas/**', (route) => route.abort())
+  // Exercise local packs under ./assets/ without contacting the production proxy.
+  await page.route('https://v4.gh-proxy.org/**', (route) => route.abort())
   await page.goto(url)
+  // xmas.style is deliberately a bare string: the launcher reads it before
+  // importing the game, which handles the other JSON-encoded save data.
+  const savedStyle = () => page.evaluate(() => localStorage.getItem('xmas.style'))
+  const town = button('选择 2.5D 风格')
+  const classic = button('选择 3D 风格')
+  await town.waitFor()
+  assert.equal(await savedStyle(), null)
+  await classic.waitFor()
+  await town.click()
   await page.locator('main.ready').waitFor()
+  assert.equal(await savedStyle(), 'iso')
   await count(0)
   assert.equal(await page.locator('canvas.volume').evaluate((c) => !!c.getContext('webgl2')), !fallback)
 
@@ -230,6 +240,9 @@ async function exercise(page, url) {
   console.log('Photo upload and PNG export OK')
   await page.reload()
   await page.locator('main.ready').waitFor()
+  assert.equal(await savedStyle(), 'iso')
+  assert.equal(await town.isVisible(), false)
+  assert.equal(await classic.isVisible(), false)
   await count(8)
   await button('取消静音').waitFor()
   await button('和小雪说话').waitFor()
@@ -296,6 +309,31 @@ async function exercise(page, url) {
   assert.equal(await page.locator('.stage').evaluate((el) => el.scrollLeft), 0)
   await button('吹灭蜡烛').tap()
   await button('点燃蜡烛').waitFor()
+  // Switch in the middle of a visit and continue the same saved game.
+  await button('切换风格').tap()
+  await button('确认切换').tap()
+  await page.locator('main.ready[data-style="classic"] .iso-hero[data-x]').waitFor()
+  assert.equal(await savedStyle(), 'classic')
+  await button('打开背包').tap()
+  await button('收藏 8/8').waitFor()
+  await button('角色').tap()
+  for (const choice of ['女', '栗色短发', '小镇邮差']) {
+    assert.equal(await button(choice).getAttribute('aria-pressed'), 'true')
+  }
+  await button('关闭').tap()
+  await page.setViewportSize(viewport)
+  const [beforeX, , beforeZ] = await position()
+  await button('进入小屋').click()
+  await button('进屋').waitFor()
+  const [afterX, , afterZ] = await position()
+  assert(Math.hypot(afterX - beforeX, afterZ - beforeZ) > 100)
+  await button('进屋').click()
+  await button('装扮圣诞树').waitFor()
+  await button('查看水晶球').click()
+  await button('靠近水晶球').click()
+  await button('点燃蜡烛').waitFor()
+  assert.equal((await saved('bag')).fed, 1)
+  console.log('Classic character movement, interaction and shared inventory OK')
   assert.deepEqual(errors, [])
 }
 
@@ -314,7 +352,7 @@ try {
   console.log(
     'Smoke passed:',
     fallback ? 'Canvas 2D' : 'WebGL2',
-    '· town, wardrobe, controls, all 8 gifts, settings, guide, reload, touch',
+    '· style selection, town, wardrobe, controls, all 8 gifts, settings, guide, reload, touch',
   )
 } finally {
   await Promise.all([browser?.close(), server?.close()])

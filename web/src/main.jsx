@@ -1,5 +1,7 @@
 import { WalkMarks, WalkHUD, Conversation } from './iso/WalkHUD'
-import { art, previews } from './art'
+import { art, previews, applyArt } from './art'
+import { StyleSwitch } from './StyleSwitch'
+import { flushSync } from 'react-dom'
 import React, { useRef, useState, useLayoutEffect, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -157,7 +159,8 @@ function Editor({ game, count }) {
   )
 }
 
-function App() {
+function App({ style, request, Controller }) {
+  const [switching, setSwitching] = useState(false)
   const [state, setState] = useState({ scene: 'snow', zoom: 0, lit: false })
   const [config, setConfig] = useState(() => ({ ...defaults, ...read('settings', {}) }))
   const [collected, setCollected] = useState(() => read('collection', []))
@@ -266,7 +269,7 @@ function App() {
     g.current.cursor = { x, y }
   }
   function keydown(e) {
-    if (unbox || e.ctrlKey || e.altKey || e.metaKey) return
+    if (switching || unbox || e.ctrlKey || e.altKey || e.metaKey) return
     audio.current.unlock()
     const game = g.current,
       k = e.code
@@ -387,8 +390,13 @@ function App() {
   actions.current = { dispatch, keydown }
   useLayoutEffect(() => {
     audio.current = new ChristmasAudio()
-    const game = (g.current = new Adventure(stage.current, config, audio.current, (data) =>
-      actions.current.dispatch(data),
+    const game = (g.current = new Adventure(
+      stage.current,
+      config,
+      audio.current,
+      (data) => actions.current.dispatch(data),
+      style,
+      Controller,
     ))
     const down = (e) => actions.current.keydown(e),
       up = (e) => game.keys.delete(e.code),
@@ -408,11 +416,11 @@ function App() {
     window.addEventListener('blur', blur)
     window.addEventListener('wheel', wheel, { passive: false })
     if (game.objects.renderer) loaded(true)
-    for (const id of game.objects.renderer
-      ? ['items', 'hud']
-      : ['town', 'lodge', 'transit', 'snow', 'room', 'globe', 'items', 'hud', 'cats', 'cat', 'lamps']) {
+    for (const id of game.objects.renderer ? ['items', 'hud'] : Object.keys(art)) {
+      if (!art[id]) continue
       const img = new Image()
-      if (id === 'town' && !game.objects.renderer) img.onload = img.onerror = () => loaded(true)
+      if (id === (game.classic ? 'snow' : 'town') && !game.objects.renderer)
+        img.onload = img.onerror = () => loaded(true)
       img.src = art[id]
     }
     return () => {
@@ -431,11 +439,12 @@ function App() {
   }, [photo])
   useEffect(() => {
     const game = g.current
-    game.paused = !!(popup || menu || unbox)
+    game.paused = !!(popup || menu || unbox || switching)
     if (game.paused) game.resetInputs()
-  }, [popup, menu, unbox])
+  }, [popup, menu, unbox, switching])
   return (
     <main
+      data-style={style}
       className={(ready ? 'ready' : 'loading') + (exploring ? ' roaming' : '')}
       onPointerDown={(e) => {
         if (menu && !e.target.closest('.places')) setMenu(false)
@@ -456,7 +465,7 @@ function App() {
         onContextMenu={(e) => e.preventDefault()}
       >
         <div className={'world ' + scene}>
-          {!exploring && !mini && photo && scene !== 'snow' && (
+          {(!exploring || style === 'classic') && !mini && photo && scene !== 'snow' && (
             <img className="portrait" src={art[photo] || photo} alt="相框照片" draggable={false} />
           )}
           <canvas className="fx" />
@@ -508,6 +517,7 @@ function App() {
           travel={travel}
         />
       )}
+      {!mode && <StyleSwitch style={style} request={request} pause={setSwitching} />}
       {!mini &&
         (mode ? (
           <button className="back wood" onClick={back}>
@@ -616,6 +626,10 @@ function App() {
     </main>
   )
 }
-const root = createRoot(document.getElementById('root'))
-root.render(<App />)
-if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())
+export function mountGame(style, request, Controller, assets) {
+  applyArt(assets)
+  scenes.snow = style === 'iso' ? '圣诞小镇' : '雪夜小屋'
+  const root = createRoot(document.getElementById('root'))
+  flushSync(() => root.render(<App style={style} request={request} Controller={Controller} />))
+  return () => root.unmount()
+}

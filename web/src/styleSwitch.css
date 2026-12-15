@@ -1,0 +1,112 @@
+.style-switch.sign {
+  --sign-width: clamp(176px, 13vw, 210px);
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--edge) * 0.78 + env(safe-area-inset-top));
+  left: calc(var(--edge) + env(safe-area-inset-left) + var(--sign-width) + 9px);
+  width: 81px;
+  font:
+    700 16px Georgia,
+    serif;
+  letter-spacing: 0;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.style-dialog .style-confirm {
+  width: min(392px, calc(100vw - 32px));
+  padding: 34px 28px 31px;
+  gap: 14px;
+}
+
+.style-dialog .style-confirm h2 {
+  font-size: clamp(17px, 5.35vw, 22px);
+  letter-spacing: 0;
+  gap: 7px;
+}
+
+.style-confirm p {
+  line-height: 1.7;
+  font-size: 15px;
+  max-width: 17em;
+  text-wrap: balance;
+}
+
+.style-confirm footer {
+  display: flex;
+  gap: 12px;
+  width: min(100%, 274px);
+  margin-top: 3px;
+}
+
+.style-confirm button {
+  flex: 1;
+  height: 41px;
+  border-radius: 23px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.style-confirm button:first-child {
+  border: 1px solid #94552594;
+  background: #fff5d744;
+}
+
+@media (max-width: 960px), (max-height: 620px) {
+  .style-switch.sign {
+    --sign-width: 191px;
+  }
+}
+
+@media (max-width: 680px) {
+  .style-switch.sign {
+    --sign-width: clamp(139px, 40vw, 171px);
+    top: calc(14px + env(safe-area-inset-top));
+    width: 73px;
+    font-size: 15px;
+    gap: 5px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .style-switch.sign {
+    --sign-width: 150px;
+    top: 8px;
+  }
+}
+
+/* Keep the travel status clear of the two controls flanking the top row. */
+@media (max-width: 816px) {
+  main.roaming .style-switch ~ .destination {
+    top: calc(68px + env(safe-area-inset-top));
+  }
+}
+
+@media (max-width: 460px) {
+  .style-switch.sign {
+    top: calc(64px + env(safe-area-inset-top));
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    height: 37px;
+  }
+
+  .style-switch ~ .back {
+    top: calc(64px + env(safe-area-inset-top));
+    left: calc(var(--edge) + env(safe-area-inset-left) + 81px);
+    height: 37px;
+  }
+
+  main.roaming .style-switch ~ .destination {
+    top: calc(110px + env(safe-area-inset-top));
+  }
+
+  .style-switch ~ .snow-chat {
+    top: calc(111px + env(safe-area-inset-top));
+  }
+}
+
+@media (max-height: 320px) {
+  .style-dialog .style-confirm {
+    padding-block: 24px;
+    gap: 7px;
+  }
+}

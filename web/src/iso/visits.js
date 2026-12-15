@@ -50,7 +50,7 @@ export function visit(tour, spot) {
       story = ['炉火正旺，小猫也在等你。', '进屋', 'inside']
       break
     case 'window':
-      story = ['穿好外套，外面又下雪了。', '回到小镇', 'outside']
+      story = ['穿好外套，外面又下雪了。', game.classic ? '回到庭院' : '回到小镇', 'outside']
       break
     case 'sleigh':
       story = ['收集礼盒与圣诞袜，穿过三道金环送出礼物。', '登上雪橇', 'fly']

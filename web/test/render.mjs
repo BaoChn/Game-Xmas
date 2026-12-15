@@ -13,6 +13,8 @@ try {
     args: ['--enable-unsafe-swiftshader'],
   })
   const page = await browser.newPage()
+  await page.route('https://v4.gh-proxy.org/**', (route) => route.abort())
+  await page.addInitScript(() => localStorage.setItem('xmas.style', 'classic'))
   await page.route('**/render', (r) => r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }))
   await page.goto(server.resolvedUrls.local[0] + 'render')
   await page.evaluate(async () => {
@@ -56,6 +58,9 @@ try {
     if (!engine.renderer) throw new Error('WebGL 2 is required to render the model previews')
     function frame(id, thumbnail, lamps) {
       const game = {
+        // These plates always use the classic perspective camera.
+        style: 'classic',
+        exploring: false,
         scene: id,
         lamps,
         t: 0.77,

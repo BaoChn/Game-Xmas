@@ -153,7 +153,10 @@ export function WalkHUD({ game, destination }) {
         className="wood control-toggle"
         onClick={() => {
           game.audio.play('tap')
-          if (!active && !game.zoom && innerWidth < 800) game.setZoom(innerWidth < innerHeight ? 63 : 35)
+          if (!active && !game.zoom && innerWidth < 800) {
+            tour.follow = true
+            if (!game.classic) game.setZoom(innerWidth < innerHeight ? 63 : 35)
+          }
           toggle(!active)
         }}
       >

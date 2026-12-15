@@ -17,6 +17,8 @@ try {
   })
   for (const name of names) {
     const page = await browser.newPage()
+    await page.route('https://v4.gh-proxy.org/**', (route) => route.abort())
+    await page.addInitScript(() => localStorage.setItem('xmas.style', 'iso'))
     await page.route('**/plate', (r) => r.fulfill({ body: '<!doctype html>', contentType: 'text/html' }))
     await page.goto(server.resolvedUrls.local[0] + 'plate')
     const data = await page.evaluate(async (name) => {

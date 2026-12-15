@@ -213,7 +213,7 @@ export class Effects {
     const { t } = game
     c.clearRect(0, 0, W, H)
     c.save()
-    if (game.exploring && game.scene === 'snow') {
+    if (game.isometric && game.scene === 'snow') {
       c.fillStyle = '#f6faff'
       const n = game.config.snow * [2.6, 4.3, 5.2][game.config.quality]
       for (let i = 0; i < n; i++) {
@@ -227,7 +227,14 @@ export class Effects {
       }
       c.globalAlpha = 1
     }
-    if (!game.objects.renderer && !game.exploring) this.fallback(game)
+    if (!game.objects.renderer && !game.isometric) {
+      this.fallback(game)
+      if (game.exploring) {
+        c.globalCompositeOperation = 'source-over'
+        c.globalAlpha = 1
+        game.tour.draw(dt,c)
+      }
+    }
     c.globalCompositeOperation = 'lighter'
     for (const p of this.particles) {
       p.age += dt

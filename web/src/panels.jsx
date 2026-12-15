@@ -136,7 +136,7 @@ const chapters = [
     img: 'snow',
     caption: '初雪降临，循着灯火来敲门吧。',
     tips: [
-      ['在夜空作画', '点夜空放烟花，点路灯开关灯光。点红色小屋，走到门前就能进屋。'],
+      ['在夜空作画', '点夜空放烟花，点路灯开关灯光。点小屋的门，主角会走近敲门。'],
       [
         '当一回圣诞老人',
         '点雪橇或按 F。左右滑动或按 A、D 换道，上滑或按空格躲冰晶。穿过三个金环，满血攒够 500 分拿三星。',
@@ -173,13 +173,13 @@ const chapters = [
     caption: '收集八件纪念品，点亮你的圣诞夜。',
     tips: [
       ['走近细节', '用滚轮、双指或下方滑杆缩放，拖动画面环顾。按 + 和 − 也可以缩放。'],
-      ['漫步小镇', '点居民或物件，走近后互动。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
+      ['自由漫步', '点居民或物件，走近后互动。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
       ['随时查看', '按 B 打开背包，选「角色」换装。数字键 1、2、3 切换场景，M 静音，Esc 返回。'],
     ],
   },
 ]
-function Guide({ page, turn }) {
-  const ch = chapters[page]
+function Guide({ page, turn, game }) {
+  const ch = game.classic && page === 0 ? { ...chapters[0], title: '雪夜来客' } : chapters[page]
   return (
     <div className="spread">
       <div className="page left-page">
@@ -292,7 +292,7 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
             <Trophy size={17} />
             飞行最高分 {bag.best}　·　已投喂 {bag.fed} 次
           </small>
-          {game.tour.letter === 'out' && game.exploring && game.scene === 'snow' ? (
+          {game.tour.letter === 'out' && game.isometric && game.scene === 'snow' ? (
             <button
               className="letter-task"
               onClick={() => {

@@ -1,6 +1,5 @@
-import { Tour } from './iso/tour'
 import { FlightRun, CatVisit, initialBag } from './play'
-import { lanterns, SnowBuild, validSnowy } from './snowPlay'
+import { lanterns, SnowBuild, snowySpot, validSnowy } from './snowPlay'
 import { HouseCat } from './houseCat'
 import { Objects } from './objects'
 import { Effects } from './effects'
@@ -18,7 +17,8 @@ function home(scene, root) {
 }
 
 export class Adventure {
-  constructor(root, config, audio, ui) {
+  constructor(root, config, audio, ui, style, Controller) {
+    this.classic = style === 'classic'
     this.root = root
     this.world = root.querySelector('.world')
     this.objects = new Objects(this.world)
@@ -41,7 +41,7 @@ export class Adventure {
     this.energy = 0
     this.angle = 0
     this.scene = 'snow'
-    this.tour = new Tour(this)
+    this.tour = new Controller(this)
     this.configure(config)
     this.go('snow')
     this.frame = requestAnimationFrame(this.animate)
@@ -49,9 +49,12 @@ export class Adventure {
   get exploring() {
     return this.scene !== 'globe' && !this.edit && !this.mini
   }
+  get isometric() {
+    return this.exploring && !this.classic
+  }
   configure(config) {
     if (this.config?.quality !== config.quality) {
-      this.objects.show(this.scene, config.quality, this.exploring)
+      this.objects.show(this.scene, config.quality, this.isometric)
       this.dirty = true
       this.fx.setQuality(config.quality)
     }
@@ -63,9 +66,9 @@ export class Adventure {
     this.scene = scene
     this.dirty = true
     this.audio.set({ scene })
-    this.objects.show(scene, this.config.quality, scene !== 'globe')
+    this.objects.show(scene, this.config.quality, !this.classic && scene !== 'globe')
     this.world.style.backgroundImage =
-      this.objects.renderer || scene !== 'globe' ? 'none' : 'var(--art-' + scene + ')'
+      this.objects.renderer || (!this.classic && scene !== 'globe') ? 'none' : 'var(--art-' + scene + ')'
     this.hover = null
     this.look = 0
     this.greeting = 0
@@ -77,9 +80,17 @@ export class Adventure {
     this.fireworkTimer = rand(2.5, 6)
     this.edit = false
     this.previous = null
+    this.sleigh = {
+      x: this.root.clientWidth / this.root.clientHeight < 0.95 ? 875 : 652,
+      y: 108,
+      size: 306,
+      active: true,
+      speed: 38,
+    }
     this.gift = null
     this.giftTimer = rand(6, 11)
     this.tour.show(scene)
+    if (this.classic) this.tour.follow = true
     this.setZoom(0)
     this.center = home(scene, this.root)
     this.resetInputs()
@@ -116,7 +127,7 @@ export class Adventure {
   setZoom(value, point) {
     if (this.mini || this.edit) return
     const z = clamp(value, 0, 100)
-    if (this.exploring) this.tour.zoom(z, point)
+    if (this.isometric) this.tour.zoom(z, point)
     else if (point) {
       const f = 1 - (1 + 0.018 * this.zoom) / (1 + 0.018 * z)
       this.center = this.center.map((c, i) => c + (point[i] - c) * f)
@@ -141,9 +152,17 @@ export class Adventure {
     }
     this.scale = this.edit
       ? Math.max(base, Math.min((h - 110) / 655, (w - 38) / 585))
-      : base * (1 + (this.exploring ? 0 : this.zoom) * 0.018)
+      : base * (1 + (this.isometric ? 0 : this.zoom) * 0.018)
     const vw = w / this.scale,
       vh = h / this.scale
+    // Keep the actor visible on cropped displays without snapping the camera
+    // back when a player drags the scenery to inspect a distant hotspot.
+    if (this.classic && this.exploring && this.tour.follow) {
+      const { x, z } = this.tour.walker
+      const dx = vw * 0.14,
+        dy = vh * 0.11
+      this.center = [clamp(this.center[0], x - dx, x + dx), clamp(this.center[1], z - 110 - dy, z - 110 + dy)]
+    }
     if (this.edit) {
       this.center = [305 + (w > 820 ? 110 : 0), 322 + (w > 820 ? 0 : 35)]
     }
@@ -173,13 +192,46 @@ export class Adventure {
   }
   hit(x, y) {
     if (this.edit) return onTree(x, y) || this.ornament(x, y) >= 0 ? 'place' : null
-    if (this.exploring) return this.tour.hit(x, y)
+    if (this.isometric) return this.tour.hit(x, y)
+    if (this.exploring) {
+      const actor = this.tour.hit(x, y)
+      if (actor) return actor
+    }
+    if (this.scene === 'snow') {
+      const s = this.sleigh
+      if (s.active && box(x, y, s.x, s.y, s.size * 1.1, s.size * 0.45)) return 'sleigh'
+      for (const [id, [cx, cy]] of Object.entries(lanterns)) {
+        const center = this.objects.anchors[id] || [cx, cy]
+        if (box(x, y, ...center, id.endsWith('Wall') ? 53 : 78, id.endsWith('Wall') ? 62 : 164)) return id
+      }
+      if (this.snowy && !this.objects.renderer && box(x, y, ...snowySpot, 158, 228)) return 'little'
+      // Match the two gables and the long roof in the reference view.
+      const roof = Math.min(190, 85 + Math.abs(x - 1000), 168 + Math.abs(x - 661))
+      const sky = y < (x < 563 ? 363 : x > 1325 && x < 1453 ? 99 : roof)
+      if (this.objects.renderer) return this.objects.hit(x, y) || (sky ? 'sky' : 'snow')
+      if (box(x, y, 987, 548, 190, 220) || box(x, y, 950, 692, 396, 105)) return 'door'
+      if (box(x, y, 188, 670, 245, 398)) return 'man'
+      if (y > 214 && y < 748 && Math.abs(x - 416) < (y - 200) * 0.31 + 44) return 'pine'
+      return sky ? 'sky' : 'snow'
+    }
     if (this.objects.renderer) {
       const wind = this.objects.anchors.wind
       if (wind && box(x, y, ...wind, 98, 120)) return 'wind'
       const gift = this.objects.anchors.gift
       if (gift && this.gift && box(x, y, ...gift, 102, 102)) return 'gift'
       return this.objects.hit(x, y) || 'sparkle'
+    }
+    if (this.scene === 'room') {
+      if (!this.edit && this.gift && distance(x, y, this.gift) < 86) return 'gift'
+      const [cx, cy, scale] = this.cat.projected
+      if (box(x, y, cx, cy, scale * 1.15, scale * 1.05)) return 'cat'
+      if (box(x, y, 275, 655, 330, 112)) return 'parcel'
+      if (box(x, y, 870, 665, 108, 138)) return 'frame'
+      if (box(x, y, 1118, 654, 207, 231) || box(x, y, 1354, 695, 125, 155)) return 'glass'
+      if (box(x, y, 803, 452, 421, 277)) return 'fire'
+      if (y < 649 && x < 550) return 'tree'
+      if (box(x, y, 1490, 280, 302, 380)) return 'window'
+      return 'sparkle'
     }
     if (box(x, y, 253, 447, 374, 435)) return 'photo'
     if (box(x, y, 1355, 467, 205, 412)) return 'flame'
@@ -356,8 +408,9 @@ export class Adventure {
   leaveMode() {
     this.resetInputs()
     this.mini = null
-    this.objects.show(this.scene, this.config.quality, true)
-    this.world.style.backgroundImage = 'none'
+    this.objects.show(this.scene, this.config.quality, !this.classic)
+    this.world.style.backgroundImage =
+      this.classic && !this.objects.renderer ? 'var(--art-' + this.scene + ')' : 'none'
     if (this.edit) {
       this.edit = false
       ;[this.zoom, this.center] = this.previous
@@ -491,12 +544,13 @@ export class Adventure {
       dy = (e.clientY - d.y) / this.scale
     if (Math.hypot(dx, dy) * this.scale > 6) d.moved = true
     if (!d.moved) return
-    if (this.exploring) this.tour.pan(d.pan, dx, dy)
+    if (this.isometric) this.tour.pan(d.pan, dx, dy)
     else if (d.action === 'spin') this.angle = d.angle + dx * 0.0105
     else if (d.action === 'wind') {
       this.energy = Math.min(1, this.energy + Math.abs(dy - (d.lastY || 0)) * 0.004)
       d.lastY = dy
     } else if (!this.edit) {
+      if (this.classic) this.tour.follow = false
       this.center = [d.center[0] - dx, d.center[1] - dy]
       if (this.objects.renderer) this.look = clamp(d.look - dx * 0.37, -134, 134)
     }
@@ -538,6 +592,21 @@ export class Adventure {
       const x = this.left + this.visibleWidth * (Math.random() < 0.5 ? rand(0.08, 0.24) : rand(0.76, 0.92))
       this.fx.burst(x, this.top + this.visibleHeight * rand(0.18, 0.39), true, false, 0.5)
       this.audio.play('distant')
+    }
+    if (this.classic && this.scene === 'snow') {
+      const s = this.sleigh
+      if (s.active) {
+        s.x += s.speed * dt
+        s.y =
+          (this.visibleWidth < 690 ? 138 : 101) + sinWave(this.t) * 13 + 62 * clamp((570 - s.x) / 180, 0, 1)
+        if (this.visibleHeight < 860 && this.zoom === 0) s.y += this.top * 0.86
+        if (s.x > W + 185) {
+          s.active = false
+          s.delay = rand(6, 18)
+        }
+      } else if ((s.delay -= dt) <= 0) {
+        Object.assign(s, { active: true, x: -165, speed: rand(48, 91) })
+      }
     }
     if (this.scene === 'room' && !this.edit) {
       this.cat.step(dt)
@@ -583,6 +652,7 @@ export class Adventure {
       this.fx.play(this)
       return
     }
+    if (this.classic && this.exploring && !this.objects.renderer) this.tour.updateAnchors()
     const anchors = this.objects.anchors
     for (const mark of this.world.querySelectorAll('.mark')) {
       const id = mark.dataset.action
@@ -626,4 +696,7 @@ export class Adventure {
     this.tour.dispose()
     this.objects.dispose()
   }
+}
+function sinWave(t) {
+  return Math.sin(1.37 * t) + 0.52 * Math.sin(0.64 * t)
 }
