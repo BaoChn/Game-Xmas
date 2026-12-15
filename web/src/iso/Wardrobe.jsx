@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import * as T from 'three'
-import { Check, RotateCcw, Rotate3D, ZoomIn, ZoomOut } from 'lucide-react'
+import { Check, LockKeyhole, Store, RotateCcw, Rotate3D, ZoomIn, ZoomOut } from 'lucide-react'
+import { owns } from '../market'
 import { wardrobe, makePerson } from './people'
 import { drawAvatar } from './avatar2d'
 import './wardrobe.css'
@@ -9,7 +10,7 @@ const original = { gender: 0, hair: 0, outfit: 0 }
 const labels = { gender: '性别', hair: '发型', outfit: '服装' }
 const swatches = {
   hair: ['#fff9ef', '#963c1c', '#302435', '#ffbc4d'],
-  outfit: ['#cd1d35', '#008560', '#2054ad', '#af5926', '#9e2e82', '#23a9c0'],
+  outfit: ['#cd1d35', '#008560', '#2054ad', '#af5926', '#9e2e82', '#23a9c0', '#4a3378', '#16745e', '#76ccff'],
 }
 
 // The town is paused while the bag is open. Give the dressing mirror a
@@ -125,6 +126,7 @@ function createMirror(host, hasRenderer) {
       if (tap) turn()
     },
     show(next) {
+      if (look && Object.keys(wardrobe).every((key) => look[key] === next[key])) return
       look = next
       dirty = true
       if (!renderer) return
@@ -146,7 +148,7 @@ function createMirror(host, hasRenderer) {
   }
 }
 
-function Mirror({ game, look }) {
+export function OutfitMirror({ game, look }) {
   const host = useRef(null)
   const [close, setClose] = useState(false)
   const device = useRef(null)
@@ -194,20 +196,31 @@ function Mirror({ game, look }) {
 export function Wardrobe({ game }) {
   const [look, change] = useState(() => game.tour.look)
   const [saved, markSaved] = useState(true)
+  const owned = (id) => owns(game.bag,id)
+  const trying = !owned(look.outfit)
   function select(next) {
     if (Object.keys(wardrobe).every((key) => look[key] === next[key])) return
     change(next)
-    markSaved(game.tour.dress(next) !== false)
+    if (owned(next.outfit)) markSaved(game.tour.dress(next) !== false)
   }
   return (
     <div className="wardrobe">
-      <Mirror game={game} look={look} />
+      <OutfitMirror game={game} look={look} />
       {Object.entries(wardrobe).map(([key, choices]) => (
         <div className={'wardrobe-options ' + key} role="group" aria-label={labels[key]} key={key}>
           <strong>{labels[key]}</strong>
           {choices.map((name, i) => (
-            <button key={name} aria-pressed={look[key] === i} onClick={() => select({ ...look, [key]: i })}>
-              {swatches[key] && <i style={{ background: swatches[key][i] }} />}
+            <button
+              key={name}
+              title={key === 'outfit' && !owned(i) ? '试穿' + name : undefined}
+              aria-pressed={look[key] === i}
+              onClick={() => select({ ...look, [key]: i })}
+            >
+              {key === 'outfit' && !owned(i) ? (
+                <LockKeyhole size={13} aria-hidden />
+              ) : (
+                swatches[key] && <i style={{ background: swatches[key][i] }} />
+              )}
               {name}
             </button>
           ))}
@@ -215,7 +228,9 @@ export function Wardrobe({ game }) {
       ))}
       <div className="wardrobe-actions">
         <span role="status">
-          {saved ? (
+          {trying ? (
+            '试穿中 · 未装备'
+          ) : saved ? (
             <>
               <Check size={15} />
               自动保存
@@ -224,10 +239,27 @@ export function Wardrobe({ game }) {
             '仅本次生效'
           )}
         </span>
-        <button onClick={() => select({ ...original })} disabled={Object.values(look).every((v) => v === 0)}>
-          <RotateCcw size={14} />
-          恢复初始形象
-        </button>
+        {trying ? (
+          <button
+            key="shop"
+            className="outfit-shop"
+            onClick={() => {
+              game.previewOutfit = look.outfit
+              game.ui({ popup: 'outfits' })
+            }}
+          >
+            <Store size={15} />
+            前往服饰店
+          </button>
+        ) : (
+          <button
+            onClick={() => select({ ...original })}
+            disabled={Object.values(look).every((v) => v === 0)}
+          >
+            <RotateCcw size={14} />
+            恢复初始形象
+          </button>
+        )}
       </div>
     </div>
   )

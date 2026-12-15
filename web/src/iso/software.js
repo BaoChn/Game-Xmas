@@ -1,3 +1,4 @@
+import { drawTreeMagic } from './treeMagic'
 import { drawTransit } from './transit'
 import { Color, Matrix4, Vector3 } from 'three'
 import { art } from '../art'
@@ -28,14 +29,14 @@ function glow(c, x, y, r, color) {
 
 // The actor uses pixel units for the minimum outline width even in a zoomed view.
 function figure(c, p, scale, walker, x, y, z, look, motion) {
-  const [sx, sy] = p(x, walker.groundAt(x, z), z)
+  const [sx, sy] = p(x, motion.performer ? 1.32 : walker.groundAt(x, z), z)
   const radius = scale * (motion.air ? 0.38 : 0.55)
   c.save()
   c.translate(sx, sy)
   c.scale(1, 0.53)
   glow(c, 0, 0, radius * 1.46, '#1c102b9c')
   c.restore()
-  drawAvatar(c, ...p(x, y, z), scale * (motion.hero ? 1.86 : 1.68), look, motion)
+  drawAvatar(c, ...p(x, y, z), scale * (motion.performer ? 2.05 : motion.hero ? 1.86 : 1.68), look, motion)
 }
 
 function town(c, p, scale, { game, map, walker, spots }) {
@@ -74,7 +75,9 @@ function town(c, p, scale, { game, map, walker, spots }) {
       undefined,
       Math.min(1, game.wave / 1.2),
     )
-  if (game.magic > 0) glow(c, ...p(0, 7.8, 0), scale * (1.4 + 0.53 * Math.sin(game.t * 5)), '#fff3a5da')
+  if (game.magic > 0) drawTreeMagic(c, p, scale, game)
+  if (game.magic > 0 && game.treeFx === 'lights')
+    glow(c, ...p(0, 7.8, 0), scale * (1.4 + 0.53 * Math.sin(game.t * 5)), '#fff3a5da')
 }
 
 // Project the frame's actual corners, so replacing its photo or moving the
@@ -175,7 +178,7 @@ export function paintDiorama(canvas, tour) {
       const u = game.t * 1.8 + (i * 2 * Math.PI) / 9
       glow(
         c,
-        ...project(0.6 + 3 * Math.cos(u), 0.15, 0.6 + 3 * Math.sin(u)),
+        ...project(-2.42 + 2.7 * Math.cos(u), 1.38, -2.42 - 2.7 * Math.cos(u)),
         sy * 1.2,
         i % 2 ? '#ffd760bb' : '#70e9ffd9',
       )
@@ -192,6 +195,7 @@ export function paintDiorama(canvas, tour) {
     c.stroke()
   }
   const actors = map.people.map(({ actor, spot, state }) => ({ actor, look: spot.look, state }))
+  if (tour.dancing) actors.push(...map.cast)
   actors.push({
     actor: map.hero,
     look: tour.look,
@@ -206,7 +210,11 @@ export function paintDiorama(canvas, tour) {
     const scale = view.camera.isPerspectiveCamera
       ? (sy * (map.room ? 34 : 54)) / actor.object.position.distanceTo(view.camera.position)
       : sy
-    figure(c, project, scale, w, x, y, z, look, { ...state, yaw: state.yaw + Math.PI / 4 - view.heading })
+    figure(c, project, scale, w, x, y, z, look, {
+      ...state,
+      performer: map.cast?.some((p) => p.actor === actor),
+      yaw: state.yaw + Math.PI / 4 - view.heading,
+    })
   }
   c.restore()
 }

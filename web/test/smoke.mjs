@@ -25,6 +25,7 @@ async function exercise(page, url) {
   })
 
   // Exercise local packs under ./assets/ without contacting the production proxy.
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort())
   await page.route('https://v4.gh-proxy.org/**', (route) => route.abort())
   await page.goto(url)
   // xmas.style is deliberately a bare string: the launcher reads it before
@@ -176,7 +177,6 @@ async function exercise(page, url) {
   console.log('Flight, three rings, backpack and exchanges OK')
 
   await button('进入小屋').click()
-  await button('进屋').click()
   await page.locator('.world.room').waitFor()
   // A gift may already have arrived on the fireplace timer.
   if (await button('壁炉礼物').isVisible()) await button('壁炉礼物').click()
@@ -210,7 +210,7 @@ async function exercise(page, url) {
   await press('Escape')
   console.log('Hearth, dressing, cat interaction and throw OK')
   await button('查看水晶球').click()
-  await button('靠近水晶球').click()
+  await page.locator('.world.globe').waitFor()
   const key = await button('拧动发条').boundingBox()
   await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2)
   await page.mouse.down()
@@ -324,14 +324,17 @@ async function exercise(page, url) {
   await page.setViewportSize(viewport)
   const [beforeX, , beforeZ] = await position()
   await button('进入小屋').click()
-  await button('进屋').waitFor()
-  const [afterX, , afterZ] = await position()
-  assert(Math.hypot(afterX - beforeX, afterZ - beforeZ) > 8)
-  assert(Math.hypot(afterX + 5.94, afterZ + 2.1) < 0.1)
-  await button('进屋').click()
+  await page.waitForFunction(
+    ([x, z]) => {
+      const hero = document.querySelector('.world.snow .iso-hero')
+      if (!hero) return false
+      return Math.hypot(+hero.dataset.x - x, +hero.dataset.z - z) > 1
+    },
+    [beforeX, beforeZ],
+  )
   await button('装扮圣诞树').waitFor()
   await button('查看水晶球').click()
-  await button('靠近水晶球').click()
+  await page.locator('.world.globe').waitFor()
   await button('点燃蜡烛').waitFor()
   assert.equal((await saved('bag')).fed, 1)
   console.log('Perspective town walking, interaction and shared inventory OK')

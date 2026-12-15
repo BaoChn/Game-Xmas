@@ -32,7 +32,7 @@ export class MapView {
     const { game, walker, follow } = this.tour
     const { width, height, mid } = this.frame
     const aspect = game.root.clientWidth / game.root.clientHeight
-    const h = Math.max(height, width / aspect) / (1 + game.zoom * 0.031)
+    let h = Math.max(height, width / aspect) / (1 + game.zoom * 0.031)
     if (!game.zoom) this.center = [0, mid]
     else if (follow) {
       const p = new T.Vector3(walker.x, walker.y + 1, walker.z).project(this.base)
@@ -43,6 +43,15 @@ export class MapView {
     }
     this.center[0] = clamp(this.center[0], -width * 0.48, width * 0.48)
     this.center[1] = mid + clamp(this.center[1] - mid, -height * 0.48, height * 0.48)
+    const focus = this.tour.stageFocus
+    if (focus) {
+      const target = new T.Vector3(-2.42, 2.84, -2.42).project(this.base)
+      this.center = [
+        this.center[0] * (1 - focus) + (target.x * width * focus) / 2,
+        this.center[1] * (1 - focus) + (mid - (target.y * height) / 2) * focus,
+      ]
+      h += (Math.max(10.5, 13 / aspect) - h) * focus
+    }
     this.place(h * aspect, h)
   }
   zoom(value, point) {

@@ -162,9 +162,9 @@ function shopPrints() {
     }
   })
   for (const [key, label, bg] of [
-    ['arch', '蓝拱礼堂', '#184177'],
+    ['arch', '星光大剧场', '#85152c'],
     ['post', '雪松邮局', '#712039'],
-    ['shop', '圣诞商店', '#145441'],
+    ['shop', '姜饼商店', '#145441'],
   ]) {
     ink(key, (w, h) => {
       ctx.fillStyle = bg
@@ -173,7 +173,9 @@ function shopPrints() {
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'center'
       ctx.fillStyle = '#fff4c3'
-      for (let i = 0; i < label.length; i++) ctx.fillText(label[i], w / 2 + 124 * (i - 1.5), h / 2 + 5)
+      const pitch = label.length === 5 ? 112 : 124
+      for (let i = 0; i < label.length; i++)
+        ctx.fillText(label[i], w / 2 + pitch * (i - (label.length - 1) / 2), h / 2 + 5)
       for (const x of [43, w - 43]) {
         polygon('#ffd279', [
           [x, 49],
@@ -819,6 +821,63 @@ function rosette(b, y) {
   b.glow(0, y, 0.602, 2.42, 2.42, 0xffcc64)
 }
 
+function theatreEntrance(b) {
+  // A pressed brass star above the two rows of marquee bulbs.
+  const star = (radius) =>
+    Array.from({ length: 10 }, (_, i) => {
+      const a = (i * PI) / 5,
+        r = i % 2 ? radius * 0.48 : radius
+      return [r * sin(a), 3.78 + r * cos(a)]
+    })
+  b.section(brass, star(0.74), 0.31, 0.32)
+  b.section(gold, star(0.685), 0.472, 0.083)
+  const face = new T.Shape(star(0.556).map(([x, y]) => new T.Vector2(x, y)))
+  b.draw(new T.ShapeGeometry(face), lemon, 0, 0, 0.52, 1, 1, 1, 1)
+  b.glow(0, 3.78, 0.54, 2.62, 2.47, 0xff9920)
+  for (const side of signs) {
+    for (let j = -1; j <= 1; j++) {
+      const y = 3.665 + j * 0.166
+      b.box(gold, side * 1.014, y, 0.296, j ? 0.423 : 0.752, 0.083, 0.183, 0.03, j * side * 0.25)
+    }
+    // Velvet panels with a contrasting fold and a twisted gold tieback.
+    const curtain = (points) => points.map(([x, y]) => [side * x, y])
+    b.section(
+      0x92112d,
+      curtain([
+        [0.34, 2.284],
+        [1.343, 2.284],
+        [1.264, 1.07],
+        [1.404, 0.183],
+        [0.79, 0.183],
+        [1.041, 1.07],
+        [0.728, 1.432],
+      ]),
+      0.498,
+      0.168,
+    )
+    b.section(
+      0xea1831,
+      curtain([
+        [0.394, 2.262],
+        [0.902, 2.262],
+        [1.133, 1.07],
+        [1.001, 0.225],
+        [0.815, 0.225],
+        [1.061, 1.07],
+        [0.758, 1.432],
+      ]),
+      0.593,
+      0.058,
+    )
+    b.box(gold, side * 1.151, 1.055, 0.54, 0.392, 0.124, 0.276, 0.046)
+    b.ball(lemon, side * 0.981, 1.04, 0.662, 0.06)
+    b.cone(gold, side * 0.981, 0.914, 0.662, 0.028, 0.071, 0.167)
+  }
+  b.box(0x87122a, 0, 2.661, 0.388, 3.206, 0.819, 0.489, 0.062)
+  plaque(b, 'arch', 0x85152c, 2.661, 0.664, 3.176)
+  for (const y of [2.265, 3.145]) lights(b, -1.571, y, 1.571, y, 0.755, 12)
+}
+
 function blueHall(b) {
   const blue = 0x236ccd,
     azure = 0x174293,
@@ -846,8 +905,8 @@ function blueHall(b) {
       b.arch(sugar, 0, 0.174, 0.387, 3.69, 4.684, 0.152)
       b.arch(blue, 0, 0.192, 0.471, 3.309, 4.491, 0.119)
       b.place(0, 0, 0, 0.425, () => {
-        rosette(b, 3.638)
         if (i) {
+          rosette(b, 3.638)
           // The apse faces the railway. Three leaded lights replace the entry.
           for (const side of [-1, 0, 1]) {
             b.place(0, 0.951 * side, 0, 0.114, () =>
@@ -856,9 +915,9 @@ function blueHall(b) {
           }
           return
         }
-        plaque(b, 'arch', azure, 2.51, 0.436, 1.949)
+        theatreEntrance(b)
         for (const side of signs) {
-          const x = side * 1.394
+          const x = side * 1.533
           b.box(navy, x, 1.615, 0.166, 0.165, 0.365, 0.126)
           b.box(gold, x, 1.413, 0.257, 0.055, 0.062, 0.258)
           b.cone(brass, x, 1.468, 0.347, 0.133, 0.067, 0.092, 8)
@@ -879,7 +938,7 @@ function blueHall(b) {
       // Brass edging follows the curve of the entrance.
       for (let j = -6; j <= 6; j++) {
         const a = j * 0.208
-        b.ball(j % 2 ? amber : lemon, 1.743 * sin(a), 3.004 + 1.743 * cos(a), 0.462, 0.061, 0.061, 0.061, 1)
+        b.ball(j % 2 ? amber : lemon, 1.743 * sin(a), 3.004 + 1.743 * cos(a), 0.485, 0.081, 0.081, 0.081, 1)
       }
       b.box(sugar, 0, 0.144, 0.469, 3.722, 0.23, 0.515, 0.068)
     })
@@ -1014,6 +1073,40 @@ function awning(b, x, y, z, w, n) {
   b.box(snow, x, y + 0.266, z + 0.092, w + 0.159, 0.146, 0.249, 0.072)
 }
 
+function outfitWindow(b, umber) {
+  b.box(cream, 0.758, 0.693, 0.315, 2.641, 0.156, 0.604, 0.047)
+  b.box(umber, 0.785, 1.425, 0.297, 0.062, 1.548, 0.068)
+  b.box(gold, 0.758, 2.027, 0.41, 2.349, 0.046, 0.063)
+  b.place(0, 0.184, 0, 0.443, () => {
+    // Santa's short coat, hung on a wooden hanger.
+    b.box(umber, 0, 1.922, 0, 0.056, 0.252, 0.061)
+    for (const side of signs) {
+      b.box(wood, side * 0.19, 1.787, 0, 0.426, 0.062, 0.09, 0.019, -side * 0.384)
+      b.box(red, side * 0.36, 1.449, 0, 0.199, 0.523, 0.194, 0.05, side * 0.409)
+      b.box(sugar, side * 0.461, 1.222, 0, 0.211, 0.123, 0.221, 0.034, side * 0.409)
+    }
+    b.box(red, 0, 1.337, 0, 0.584, 0.782, 0.252, 0.081)
+    b.box(sugar, 0, 0.968, 0, 0.635, 0.133, 0.29, 0.044)
+    b.box(sugar, 0, 1.332, 0.124, 0.082, 0.688, 0.052, 0.014)
+    b.box(navy, 0, 1.193, 0, 0.613, 0.103, 0.326, 0.016)
+    b.box(gold, 0, 1.193, 0.167, 0.151, 0.123, 0.043, 0.018)
+    for (const side of signs)
+      b.box(sugar, side * 0.122, 1.685, 0.105, 0.338, 0.153, 0.131, 0.053, side * 0.41)
+  })
+  b.box(umber, 1.37, 1.307, 0.402, 1.144, 0.089, 0.459)
+  b.box(gold, 1.37, 1.331, 0.627, 1.14, 0.042, 0.032)
+  b.cone(navy, 1.332, 1.398, 0.462, 0.426, 0.451, 0.089, 16)
+  b.cone(navy, 1.332, 1.658, 0.462, 0.289, 0.258, 0.442, 16)
+  b.cone(red, 1.332, 1.512, 0.462, 0.28, 0.269, 0.136, 16)
+  b.ball(gold, 1.464, 1.529, 0.712, 0.073)
+  for (const x of [1.057, 1.578]) {
+    b.ball(spice, x, 0.893, 0.439, 0.235, 0.167, 0.169)
+    b.ball(0xffcd75, x, 0.963, 0.461, 0.241, 0.148, 0.166)
+    for (const sign of signs) b.box(spice, x + 0.077 * sign, 1.042, 0.557, 0.044, 0.119, 0.066, 0, -0.394)
+  }
+  b.glow(0.758, 1.617, 0.276, 3.259, 2.531)
+}
+
 function bakery(b) {
   const honey = 0xffb326,
     umber = 0x77312d
@@ -1041,32 +1134,9 @@ function bakery(b) {
         b.box(amber, 0.758, 1.491, 0.194, 2.282, 1.437, 0.075, 0, 0, 1)
         b.box(flame, 0.758, 1.431, 0.236, 2.191, 1.101, 0.022, 0, 0, 1)
         b.decal('amber', 0.758, 1.491, 0.254, 2.268, 1.422)
-        // Gilt-edged display shelf and a parcel behind each pane.
-        b.box(umber, 0.758, 1.289, 0.345, 2.409, 0.092, 0.276)
-        b.box(gold, 0.758, 1.314, 0.484, 2.389, 0.043, 0.025)
-        for (let j = -1; j <= 1; j++) {
-          const x = 0.758 + j * 0.765
-          const color = [pine, red, 0x2866b2][j + 1],
-            ribbon = j ? gold : cream
-          const h = j ? 0.31 : 0.425
-          b.box(color, x, 1.337 + h * 0.5, 0.381, 0.437, h, 0.249, 0.026)
-          b.box(color, x, 1.337 + h, 0.38, 0.488, 0.089, 0.293)
-          b.box(ribbon, x, 1.357 + h * 0.5, 0.382, 0.077, h + 0.057, 0.304)
-          for (const side of signs)
-            b.box(ribbon, x + 0.058 * side, 1.437 + h, 0.381, 0.151, 0.067, 0.132, 0.018, side * 0.568)
-        }
-        for (const x of [0.341, 1.164]) b.box(umber, x, 1.425, 0.283, 0.043, 1.548, 0.058)
-        b.box(cream, 0.758, 0.693, 0.255, 2.641, 0.156, 0.452, 0.047)
-        for (let j = 0; j < 4; j++) {
-          const x = -0.144 + j * 0.592
-          b.ball(spice, x, 0.859, 0.369, 0.269, 0.172, 0.153)
-          b.ball(0xffcd75, x, 0.933, 0.401, 0.24, 0.139, 0.148)
-          for (const sign of signs)
-            b.box(spice, x + 0.085 * sign, 1.023, 0.484, 0.043, 0.114, 0.038, 0, -0.394)
-        }
-        b.glow(0.758, 1.617, 0.37, 3.259, 2.531)
+        outfitWindow(b, umber)
         awning(b, 0, 2.491, 0.028, 4.299, 13)
-        plaque(b, 'shop', pine, 2.542, 0.711, 2.216)
+        plaque(b, 'shop', pine, 2.655, 0.711, 3.127)
       } else {
         for (const side of signs) windowPane(b, 0.966 * side, 1.453, 1.067, 1.32, cream, umber)
         for (let j = -3; j <= 3; j++) {
@@ -1075,10 +1145,22 @@ function bakery(b) {
         }
         if (i === 1) {
           awning(b, 0, 2.429, 0.029, 3.741, 11)
-          b.box(gold, 0, 2.493, 0.718, 1.569, 0.66, 0.134, 0.058)
-          b.box(pine, 0, 2.493, 0.799, 1.48, 0.569, 0.092, 0.041)
-          b.ball(0xf59834, 0, 2.493, 0.855, 0.634, 0.242, 0.069)
-          for (const x of [-0.295, 0, 0.295]) b.box(cream, x, 2.496, 0.919, 0.063, 0.222, 0.029, 0, -0.578)
+          b.place(0, 0, 2.535, 0.787, () => {
+            const biscuit = 0xff922e
+            b.flat(gold, 0, 0, 0, 0.796, 0.135)
+            b.flat(pine, 0, 0, 0.07, 0.733, 0.087)
+            b.flat(biscuit, 0, 0.286, 0.19, 0.303, 0.126)
+            b.box(biscuit, 0, -0.136, 0.171, 0.422, 0.393, 0.14, 0.069)
+            for (const side of signs) {
+              b.box(biscuit, side * 0.336, -0.092, 0.168, 0.47, 0.202, 0.142, 0.069, side * 0.201)
+              b.box(biscuit, side * 0.17, -0.39, 0.168, 0.219, 0.361, 0.142, 0.069, side * 0.503)
+              b.box(sugar, side * 0.417, -0.069, 0.245, 0.049, 0.191, 0.046, 0.017, side * 0.201)
+              b.flat(cocoa, side * 0.111, 0.339, 0.256, 0.041, 0.025)
+              b.box(sugar, side * 0.057, 0.18, 0.259, 0.141, 0.043, 0.025, 0.01, side * 0.435)
+              b.box(red, side * 0.097, -0.016, 0.253, 0.166, 0.109, 0.061, 0.023, side * 0.344)
+            }
+            b.ball(lemon, 0, -0.18, 0.237, 0.053)
+          })
         }
       }
       b.place(0, 0, 3.039, -0.466, () => {

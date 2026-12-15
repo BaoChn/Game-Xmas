@@ -304,7 +304,8 @@ function doorway(scene) {
 }
 
 function pipeOrgan(scene) {
-  const b = batch(scene, -5.818, 0, -5.818, PI / 4, 'organ')
+  const b = batch(scene, -8.059, 0, 2.252, PI / 2, 'organ')
+  b.root.scale.set(0.52, 0.624, 0.52)
   // Side towers frame a descending row of tuned pipes. The real openings,
   // lips and windchest remain legible when the perspective view turns.
   b.box(plum, 0, 2.56, -0.73, 5.969, 5.16, 0.548, 0.124)
@@ -464,21 +465,6 @@ function dressingRoom(scene) {
   b.finish()
 }
 
-function bench(b) {
-  for (const x of [-1.77, 1.77]) {
-    for (const z of [-0.47, 0.47]) b.drum(brass, x, 0.231, z, 0.102, 0.522, 0.166)
-    b.bead(gold, x, 0.946, 0.044, 0.126, 0.144, 0.657)
-    b.box(wine, x, 0.833, 0.024, 0.237, 0.377, 1.462, 0.098)
-  }
-  b.box(plum, 0, 0.476, 0, 3.879, 0.26, 1.493, 0.125)
-  b.box(gold, 0, 0.627, 0, 3.791, 0.063, 1.432, 0.029)
-  b.box(wine, 0, 1.18, -0.564, 3.669, 1.217, 0.38, 0.19)
-  b.box(scarlet, 0, 1.244, -0.39, 3.182, 0.913, 0.276, 0.137)
-  for (let j = -2; j <= 2; j++) b.bead(gold, 0.548 * j, 1.21, -0.257, 0.065)
-  b.box(0xe13755, 0, 0.799, 0.133, 3.296, 0.398, 1.19, 0.194)
-  b.finish()
-}
-
 function chandelier(b) {
   // A curved bracket carries the cluster, so the cutaway needs no ceiling.
   const h = 4.642,
@@ -511,100 +497,269 @@ function chandelier(b) {
   b.finish()
 }
 
-function danceFloor(scene, halo) {
-  const b = batch(scene, 0.6, 0, 0.6)
-  const disk = (c, r, y) => b.drum(c, 0, y * 0.5, 0, r, y, r, 80)
-  disk(brass, 4.658, 0.012)
-  disk(night, 4.563, 0.017)
-  disk(gold, 4.215, 0.023)
-  disk(indigo, 4.168, 0.03)
-  for (let i = 0; i < 24; i++) {
-    const a = (i * tau) / 24
-    b.add(
-      new T.RingGeometry(1.529, 4.114, 4, 1, a + 0.004, tau / 24 - 0.008),
-      i % 2 ? 0x386396 : 0x396daa,
-      0,
-      0.037,
-      0,
-      false,
-      -PI / 2,
-    )
-    b.add(
-      new T.RingGeometry(4.273, 4.485, 4, 1, a + 0.041, tau / 24 - 0.041),
-      i % 2 ? gold : mist,
-      0,
-      0.036,
-      0,
-      false,
-      -PI / 2,
-    )
-  }
-  for (const [r, ratio, c, y, angle] of [
-    [3.971, 0.431, mist, 0.042, PI / 8],
-    [3.526, 0.427, blue, 0.048, PI / 8],
-    [3.975, 0.456, gold, 0.053, 0],
-    [3.681, 0.442, night, 0.058, 0],
-    [3.469, 0.442, enamel, 0.062, 0],
-  ]) {
-    b.add(new T.ShapeGeometry(star(r, 8, ratio)), c, 0, y, 0, false, -PI / 2, angle)
-  }
-  b.finish()
-  const center = batch(scene, 0.6, 0, 0.6, 0, 'dance')
-  center.drum(brass, 0, 0.035, 0, 1.493, 0.071, 1.493, 48)
-  center.drum(night, 0, 0.041, 0, 1.399, 0.081, 1.399, 48)
-  center.add(new T.ShapeGeometry(star(1.321, 8, 0.514)), gold, 0, 0.087, 0, false, -PI / 2)
-  center.add(new T.ShapeGeometry(star(0.986, 8, 0.438)), honey, 0, 0.094, 0, true, -PI / 2)
-  center.finish()
+// Stage coordinates are along the diagonal of the room. The proscenium,
+// auditorium and performer paths all face the central aisle at 45 degrees.
+const velvet = 0xb81133,
+  port = 0x600e2e,
+  amber = 0xffaf31
+const height = 1.32,
+  back = -5.95,
+  front = -1.49
 
-  // Moving reflected spots follow the dance rhythm. Keep the rays off the
-  // character picker so a dancer in front of the lens is always clickable.
-  const lights = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1).rotateX(-PI / 2),
-    new T.MeshBasicMaterial({
-      map: halo,
+function apron(b) {
+  for (const [y, h, w, d, c] of [
+    [0.134, 0.268, 10.98, 5.064, plum],
+    [0.294, 0.091, 11.07, 5.131, gold],
+    [0.677, 0.735, 10.9, 4.86, night],
+    [1.001, 0.128, 11.16, 5.22, brass],
+    [1.131, 0.161, 11.25, 5.31, mahogany],
+    [1.214, 0.074, 11.29, 5.34, gold],
+    [1.282, 0.076, 11.24, 5.31, 0xd78e4b],
+  ])
+    b.box(c, 0, y, -4.0, w, h, d, 0.041)
+  for (let i = -6; i <= 6; i++) {
+    const x = i * 0.808
+    b.box(indigo, x, 0.641, front - 0.057, 0.741, 0.474, 0.096, 0.04)
+    b.bead(brass, x, 0.664, front, 0.135, 0.135, 0.072)
+    b.bead(cream, x, 0.664, front + 0.044, 0.086, 0.086, 0.067, true)
+  }
+  // Warm boards, then an inset star at the foot of the stage.
+  for (let i = 0; i < 9; i++) b.box(0xa35739, 0, height + 0.001, -1.71 - i * 0.442, 11.011, 0.003, 0.014)
+  for (const [r, y, c] of [
+    [1.323, 1.324, brass],
+    [1.27, 1.326, 0x99483a],
+  ]) {
+    b.add(new T.CircleGeometry(r, 40), c, 0, y, -3.326, false, -PI / 2)
+  }
+  b.add(new T.ShapeGeometry(star(1.235, 8, 0.426)), gold, 0, 1.329, -3.326, false, -PI / 2)
+  b.add(new T.ShapeGeometry(star(0.863, 8, 0.443)), honey, 0, 1.332, -3.326, false, -PI / 2)
+  // Low gold-edged rostra step up to the apron on either side.
+  for (const s of [-1, 1])
+    for (let i = 0; i < 4; i++) {
+      const x = s * (3.928 - i * 0.075)
+      const z = -1.246 + i * 0.277
+      const y = (4 - i) * 0.263
+      b.box(plum, x, y * 0.5, z, 1.418, y, 0.373, 0.026)
+      b.box(brass, x, y - 0.038, z + 0.171, 1.463, 0.076, 0.058, 0.016)
+      b.box(velvet, x, y, z, 1.161, 0.017, 0.319)
+    }
+}
+
+function scenery(b) {
+  b.box(0x0b194f, 0, 4.074, back - 0.161, 10.923, 5.763, 0.321, 0.077)
+  for (let i = 0; i < 42; i++) {
+    const x = 4.61 * sin(34.3 * i + 0.37),
+      y = 3.241 + 2.964 * (0.5 + 0.5 * cos(7.69 * i))
+    if (Math.hypot(x - 2.38, y - 4.757) < 0.896) continue
+    const r = 0.027 + 0.053 * (0.5 + 0.5 * sin(i * 4.754))
+    b.add(new T.ShapeGeometry(star(r, 4, 0.31)), i % 4 ? 0xc3eaff : cream, x, y, back + 0.022, true)
+  }
+  b.add(new T.CircleGeometry(0.711, 32), cream, 2.38, 4.757, back + 0.038, true)
+  b.add(new T.CircleGeometry(0.659, 32), 0x0b194f, 2.106, 4.934, back + 0.061)
+  for (let i = 0; i < 3; i++) {
+    const shape = new T.Shape()
+    shape.moveTo(-4.89, 1.323)
+    for (let j = 0; j <= 50; j++) {
+      const x = -4.89 + (9.78 * j) / 50
+      shape.lineTo(x, 2.832 - 0.457 * i + 0.23 * sin(i * 3.45 + x * 1.112) + 0.11 * cos(x * 2.08))
+    }
+    shape.lineTo(4.89, 1.323)
+    shape.closePath()
+    b.add(new T.ShapeGeometry(shape), [0x3c64ab, 0x669acf, 0xb5e3ed][i], 0, 0, back + 0.083 + i * 0.106)
+  }
+  // Painted winter forest, cut into silhouettes behind the actors.
+  for (const [x, h] of [
+    [-3.91, 2.1],
+    [-3.19, 1.37],
+    [-2.67, 1.98],
+    [-1.73, 0.994],
+    [1.42, 0.857],
+    [3.204, 1.629],
+    [3.825, 1.273],
+    [4.375, 2.301],
+  ]) {
+    const fir = new T.Shape()
+    fir.moveTo(0, h)
+    for (const s of [-1, 1]) {
+      const levels = [
+        [0.214, 0.472],
+        [0.095, 0.535],
+        [0.285, 0.214],
+        [0.141, 0.283],
+        [0.351, 0],
+      ]
+      for (const [u, v] of s === -1 ? levels : levels.reverse()) fir.lineTo(s * u * h, v * h)
+    }
+    fir.closePath()
+    b.add(new T.ShapeGeometry(fir), 0x245085, x, 2.211, back + 0.252)
+  }
+}
+
+// A sewn sheet of velvet. The long vertical flutes compress when drawn;
+// the swags use the same mesh with an arced lower edge and a gold hem.
+function drape(b, x, z, w, top, bottom, sag, pleats) {
+  const n = pleats * 8
+  const position = [],
+    index = [],
+    trim = [],
+    trimIndex = []
+  for (let i = 0; i <= n; i++) {
+    const u = i / n,
+      a = tau * u * pleats,
+      wave = cos(a),
+      px = w * u
+    const hem = bottom - sag * sin(PI * u) ** 0.83 + 0.039 * wave
+    const depth = 0.151 * wave + 0.022 * cos(2 * a)
+    position.push(px, hem, depth, px, top, depth * 0.85)
+    trim.push(px, hem, depth + 0.018, px, hem + 0.085, depth + 0.018)
+    if (i) {
+      const k = 2 * i
+      index.push(k - 2, k, k + 1, k - 2, k + 1, k - 1)
+      trimIndex.push(k - 2, k, k + 1, k - 2, k + 1, k - 1)
+    }
+  }
+  for (const [p, idx, c] of [
+    [position, index, sag > 0.4 ? scarlet : velvet],
+    [trim, trimIndex, gold],
+  ]) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    b.add(geo, c, x, 0, z)
+  }
+}
+
+function frame(b) {
+  const z = -5.187
+  for (const s of [-1, 1]) {
+    const x = s * 5.029
+    b.box(plum, x, 3.832, z, 0.838, 5.213, 1.038, 0.069)
+    b.drum(mahogany, x, 3.981, z + 0.532, 0.313, 5.338)
+    for (const [h, r, c] of [
+      [1.44, 0.432, gold],
+      [1.789, 0.374, brass],
+      [5.923, 0.386, gold],
+      [6.278, 0.492, brass],
+    ]) {
+      b.drum(c, x, h, z + 0.532, r, 0.154)
+    }
+    for (let i = 0; i < 9; i++) b.bead(cream, x, 2.157 + i * 0.42, z + 0.841, 0.066, 0.073, 0.059, true)
+    b.box(brass, x, 6.577, z, 0.985, 0.272, 1.127, 0.092)
+    b.bead(gold, x, 6.937, z, 0.214, 0.298, 0.214)
+    // Outer side drapes with a braided tie-back.
+    for (let i = 0; i < 3; i++) {
+      const px = s * (4.224 + 0.19 * i)
+      b.bead(i === 1 ? scarlet : velvet, px, 4.792, -4.727, 0.278, 1.774, 0.231, false, -s * 0.155)
+      b.bead(i === 1 ? scarlet : velvet, px - s * 0.051, 2.336, -4.654, 0.223, 1.088, 0.249, false, s * 0.143)
+    }
+    b.box(gold, s * 4.569, 3.251, -4.484, 0.721, 0.175, 0.274, 0.069, s * 0.248)
+    b.line(brass, [s * 4.338, 3.249, -4.293], [s * 4.263, 2.787, -4.212], 0.048)
+    b.drum(gold, s * 4.263, 2.713, -4.201, 0.131, 0.244, 0.041)
+  }
+  b.box(port, 0, 6.388, z, 10.839, 0.639, 1.185, 0.088)
+  b.box(gold, 0, 6.711, z, 10.983, 0.143, 1.268, 0.056)
+  b.box(plum, 0, 6.834, z, 10.68, 0.133, 1.135, 0.039)
+  for (let i = -1; i <= 1; i++) {
+    drape(b, i * 3.128 - 1.606, -4.481, 3.212, 6.654, 6.127, 0.572, 7)
+  }
+  for (let i = -11; i <= 11; i++) b.bead(cream, i * 0.428, 6.729, -4.52, 0.069, 0.071, 0.063, true)
+  for (const s of [-1, 1]) {
+    b.line(brass, [s * 0.513, 7.268, z], [s * 3.756, 6.814, z], 0.084)
+    b.line(gold, [s * 0.513, 7.134, z], [s * 2.357, 6.814, z], 0.047)
+    for (let i = 0; i < 3; i++)
+      b.add(raised(star(0.196 - i * 0.035)), gold, s * (1.178 + 0.421 * i), 7.208 - 0.065 * i, z + 0.315)
+  }
+  b.add(new T.CircleGeometry(0.845, 30), gold, 0, 6.834, -4.113)
+  b.add(new T.CircleGeometry(0.752, 30), night, 0, 6.834, -4.104)
+  b.add(raised(star(0.688)), gold, 0, 6.834, -4.058)
+  b.add(new T.ShapeGeometry(star(0.541)), cream, 0, 6.834, -3.925, true)
+}
+
+function spotlight(parent, halo, side) {
+  const fixed = new T.Vector3(side * 4.517, 6.331, -2.354)
+  const foot = new T.Vector3(),
+    axis = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0)
+  const head = batch(parent, ...fixed.toArray())
+  head.drum(night, 0, 0.153, 0, 0.334, 0.77, 0.307)
+  head.drum(brass, 0, -0.224, 0, 0.382, 0.103)
+  head.add(new T.CircleGeometry(0.291, 20), cream, 0, -0.282, 0, true, PI / 2)
+  head.finish()
+  const beam = new T.Mesh(
+    new T.CylinderGeometry(0.255, 1.171, 1, 28, 1, true),
+    new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
+      uniforms: { tint: { value: new T.Color(side < 0 ? 0xffd183 : 0x8ec5ff) }, strength: { value: 0.22 } },
+      vertexShader: `varying float alpha;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float facing=max(0.,(normalMatrix*normal).z);
+        alpha=pow(facing,.65)*(.23+.77*uv.y);
+        gl_Position=projectionMatrix*p;
+      }`,
+      fragmentShader: `uniform vec3 tint;
+      uniform float strength;
+      varying float alpha;
+      void main(){gl_FragColor=vec4(tint,alpha*strength);}`,
     }),
-    16,
   )
-  lights.raycast = () => {}
-  lights.frustumCulled = false
-  center.root.add(lights)
-  const matrix = new T.Matrix4()
-  const colors = [0xffb228, 0x35d6ff, 0xff5a91, 0x6ffbd7]
-  for (let i = 0; i < 16; i++) lights.setColorAt(i, new T.Color(colors[i % 4]))
-  const band = new T.InstancedMesh(new T.SphereGeometry(0.064, 6, 4), new T.MeshBasicMaterial(), 24)
-  band.raycast = () => {}
-  band.frustumCulled = false
-  for (let i = 0; i < 24; i++) {
-    const a = (i * tau) / 24 + 0.022
-    band.setMatrixAt(i, matrix.makeTranslation(4.38 * cos(a), 0.052, -4.38 * sin(a)))
+  const pool = new T.Mesh(
+    new T.PlaneGeometry(4.14, 3.33).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({
+      color: side < 0 ? 0xffb83a : 0x84caff,
+      map: halo,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+    }),
+  )
+  beam.raycast = pool.raycast = () => {}
+  parent.add(beam, pool)
+  return (t, k) => {
+    const x = side * (2.671 - k * (1.744 + 0.87 * sin(2.04 * t + side * 0.37)))
+    foot.set(x, 1.344, -3.278 + k * 0.531 * cos(t * 2.617 + side))
+    axis.subVectors(fixed, foot)
+    beam.scale.y = axis.length()
+    beam.position.lerpVectors(fixed, foot, 0.5)
+    beam.quaternion.setFromUnitVectors(up, axis.normalize())
+    head.root.quaternion.copy(beam.quaternion)
+    beam.material.uniforms.strength.value = 0.127 + 0.397 * k
+    pool.position.copy(foot)
+    pool.material.opacity = 0.36 + 0.603 * k
   }
-  center.root.add(band)
-  const tint = new T.Color()
-  let last
+}
+
+function stage(scene, halo) {
+  const b = batch(scene, 0, 0, 0, PI / 4, 'dance')
+  apron(b)
+  scenery(b)
+  frame(b)
+  const lights = [],
+    curtains = []
+  for (const side of [-1, 1]) {
+    b.line(brass, [side * 5.046, 6.437, -5.235], [side * 5.046, 6.437, -2.346], 0.051)
+    b.line(brass, [side * 5.046, 6.437, -2.356], [side * 4.494, 6.437, -2.356], 0.051)
+    lights.push(spotlight(b.root, halo, side))
+    const left = side < 0
+    const fabric = batch(b.root, side * 4.875, 0, -5.254)
+    drape(fabric, left ? 0 : -4.876, 0, 4.876, 6.382, 1.425, 0.043, 10)
+    fabric.line(gold, [left ? 4.837 : -4.837, 1.414, 0.154], [left ? 4.837 : -4.837, 6.321, 0.154], 0.046)
+    fabric.finish()
+    curtains.push(fabric.root)
+  }
+  b.finish()
+  let last,
+    amount = 0
   return (game) => {
-    const dance = !!game.tour?.dancing
-    if (!dance && last === false) return
-    last = dance
-    lights.visible = dance
-    const t = game.t
-    if (dance) {
-      for (let i = 0; i < 16; i++) {
-        const a = (i * PI) / 4 + (i < 8 ? 0.851 : -0.742) * t
-        const r = 3.435 + 0.514 * sin(a * 3 + 1.231 * t) - (i < 8 ? 1.54 : 0)
-        const w = 2.5 + 0.733 * cos(i + 6 * t)
-        lights.setMatrixAt(i, matrix.makeScale(w, 1, w).setPosition(r * sin(a), 0.124, r * cos(a)))
-      }
-      lights.instanceMatrix.needsUpdate = true
-    }
-    for (let j = 0; j < 24; j++) {
-      tint.setHex(dance ? colors[(j + Math.floor(t * 2)) % 4] : honey)
-      if (dance) tint.multiplyScalar(1.196 + 0.682 * sin(4.6 * t + j))
-      band.setColorAt(j, tint)
-    }
-    band.instanceColor.needsUpdate = true
+    const dt = last === undefined ? 0 : Math.max(0, game.t - last)
+    last = game.t
+    amount = T.MathUtils.clamp(amount + (game.tour?.dancing ? 1 : -1) * dt, 0, 1)
+    const k = amount * amount * (3 - 2 * amount)
+    for (const curtain of curtains) curtain.scale.x = 1 - 0.886 * k
+    for (const move of lights) move(game.t, k)
   }
 }
 
@@ -630,7 +785,7 @@ function lighting(scene, halo) {
   })
   for (const left of [true, false]) {
     const x = left ? -6.72 : 2.242,
-      z = left ? 2.242 : -6.72
+      z = left ? 4.048 : -6.72
     const spill = new T.PointLight(0xffb24a, 16, 7.4, 1.69)
     spill.position.set(x, 4.192, z)
     const sprite = new T.Sprite(glow)
@@ -662,10 +817,10 @@ function lighting(scene, halo) {
     depthWrite: false,
   })
   for (const [x, z, w, h, yaw] of [
-    [-5.52, -5.52, 10, 5.937, PI / 4],
+    [-2.79, -2.79, 14.6, 8.28, PI / 4],
     [5.689, -7.193, 8.199, 4.611, 0],
-    [-7.36, 0.125, 3.833, 6.44, 0],
-    [7.38, 1.408, 3.784, 6.53, 0],
+    [-7.844, 2.252, 3.47, 5.09, 0],
+    [-4.051, 6.822, 3.35, 4.882, 0],
     [7.21, -5.72, 1.947, 1.947, 0],
   ]) {
     const shadow = new T.Mesh(new T.PlaneGeometry(w, h), shadows)
@@ -676,45 +831,125 @@ function lighting(scene, halo) {
   }
 }
 
+// Plush seats face the stage, flanking a clear aisle that continues from
+// the player's arrival position all the way to the viewing position.
+function auditorium(scene, blocks) {
+  const b = batch(scene, 0, 0, 0, PI / 4)
+  b.box(port, 0, 0.013, 4.83, 2.18, 0.024, 12.292)
+  for (const s of [-1, 1]) {
+    for (const u of [0.901, 1.019]) b.box(gold, s * u, 0.026, 4.83, 0.045, 0.017, 12.279)
+  }
+  for (const z of [0, 2.799, 5.018, 7.511, 10.54])
+    b.add(new T.ShapeGeometry(star(0.315, 8, 0.384)), gold, 0, 0.029, z, false, -PI / 2)
+  for (const s of [-1, 1]) {
+    for (let row = 0; row < 3; row++) {
+      const depth = 1.658 + 2.214 * row
+      const n = row === 2 ? 2 : 3
+      const middle = s * (1.918 + 0.602 * (n - 1))
+      b.box(night, middle, 0.106, depth, n * 1.212, 0.204, 1.341, 0.066)
+      b.box(brass, middle, 0.171, depth, n * 1.232, 0.063, 1.36, 0.026)
+      for (let i = 0; i < n; i++) {
+        const x = s * (1.918 + i * 1.204)
+        b.box(plum, x, 0.319, depth, 1.141, 0.213, 1.102, 0.066)
+        b.box(velvet, x, 0.532, depth - 0.148, 0.947, 0.231, 0.879, 0.113)
+        b.box(port, x, 1.012, depth + 0.419, 1.071, 1.349, 0.294, 0.145)
+        b.box(wine, x, 1.107, depth + 0.547, 0.828, 0.921, 0.084, 0.04)
+        b.box(scarlet, x, 1.122, depth + 0.309, 0.933, 1.047, 0.259, 0.12)
+        b.box(gold, x, 1.277, depth + 0.602, 0.301, 0.16, 0.034, 0.017)
+        b.add(new T.ShapeGeometry(star(0.064)), plum, x, 1.277, depth + 0.623)
+        for (const a of [-1, 1]) {
+          b.box(mahogany, x + a * 0.531, 0.561, depth - 0.065, 0.123, 0.455, 0.94)
+          b.box(gold, x + a * 0.531, 0.779, depth - 0.065, 0.149, 0.092, 0.934, 0.041)
+        }
+        const wx = (x + depth) * Math.SQRT1_2,
+          wz = (depth - x) * Math.SQRT1_2
+        blocks.push([wx - 0.731, wz - 0.731, wx + 0.731, wz + 0.731])
+      }
+    }
+  }
+  b.finish()
+}
+
+function reception(scene) {
+  const b = batch(scene, -4.051, 0, 6.822, -PI / 2)
+  b.box(plum, 0, 0.161, 0, 3.163, 0.317, 1.197, 0.077)
+  b.box(blue, 0, 0.713, 0, 3.043, 1.014, 1.116, 0.063)
+  for (const s of [-1, 1]) {
+    b.box(gold, s * 1.393, 0.713, 0, 0.079, 1.214, 1.173)
+    b.box(gold, 0, 0.684, s * 0.569, 2.312, 0.481, 0.086, 0.042)
+    b.box(night, 0, 0.684, s * 0.607, 2.171, 0.38, 0.059, 0.027)
+    for (let i = -1; i <= 1; i++)
+      b.add(
+        raised(star(i ? 0.116 : 0.188), 0.025),
+        honey,
+        i * 0.456,
+        0.679,
+        s * 0.677,
+        false,
+        0,
+        s === 1 ? 0 : PI,
+      )
+  }
+  b.box(gold, 0, 1.211, 0, 3.312, 0.146, 1.364, 0.041)
+  b.box(mahogany, 0, 1.303, 0, 3.347, 0.128, 1.402, 0.058)
+  // Counter bell, open guest book and a shaded reading lamp.
+  b.drum(night, 0.621, 1.403, 0, 0.215, 0.078)
+  b.bead(gold, 0.621, 1.466, 0, 0.192, 0.151, 0.191)
+  b.drum(brass, 0.621, 1.651, 0, 0.044, 0.093)
+  b.box(wine, -0.19, 1.404, 0, 0.999, 0.068, 0.684, 0.027)
+  for (const s of [-1, 1]) {
+    b.box(cream, -0.19 + 0.234 * s, 1.451, 0, 0.466, 0.063, 0.638, 0.019, s * 0.094)
+    for (let i = 0; i < 3; i++)
+      b.box(brass, -0.19 + 0.23 * s, 1.501, (i - 1) * 0.092, 0.243, 0.009, 0.012, 0, s * 0.094)
+  }
+  b.drum(brass, -1.113, 1.424, 0, 0.233, 0.127, 0.167)
+  b.drum(gold, -1.113, 1.764, 0, 0.051, 0.613)
+  b.add(new T.CylinderGeometry(0.195, 0.331, 0.384, 14), 0xffcf6a, -1.113, 2.098, 0, true)
+  b.bead(gold, -1.113, 2.34, 0, 0.077)
+  b.finish()
+}
+
 export function makeHall(scene) {
   const halo = haloTexture()
   lighting(scene, halo)
   walls(scene)
   doorway(scene)
   dressingRoom(scene)
-  bench(batch(scene, -7.357, 0, 0.125, PI / 2))
-  bench(batch(scene, 7.383, 0, 1.408, -PI / 2))
-  chandelier(batch(scene, -9, 0, 2.242, PI / 2))
+  chandelier(batch(scene, -9, 0, 4.048, PI / 2))
   chandelier(batch(scene, 2.242, 0, -9))
+  reception(scene)
   const organ = pipeOrgan(scene)
-  const dance = danceFloor(scene, halo)
+  const show = stage(scene, halo)
   const spots = [
-    { id: 'window', name: '走出礼堂', at: [-8.46, 5.74], stand: [-6.94, 5.74], height: 2.21 },
-    { id: 'costume', name: '试穿礼服', at: [5.8, -7.1], stand: [5.8, -4.55], height: 2.33 },
-    { id: 'organ', name: '演奏风琴', at: [-5.5, -5.5], stand: [-3.77, -3.77], height: 3.3 },
-    { id: 'dance', name: '开启舞会', at: [0.6, 0.6], stand: [1.04, 1.04], height: 0.14 },
+    { id: 'window', name: '走出剧场', at: [-8.46, 5.74], stand: [-6.94, 5.74], height: 2.21 },
+    { id: 'costume', name: '试穿礼服', at: [5.8, -7.1], stand: [5.45, -4.67], height: 2.33 },
+    { id: 'organ', name: '演奏风琴', at: [-7.53, 2.252], stand: [-6.29, 3.14], height: 1.54 },
+    { id: 'dance', name: '观看演出', at: [-2.42, -2.42], stand: [0, 0], height: 2.68 },
   ]
   const blocks = [
     [-9, -9, -8.313, 9],
     [-9, -9, 9, -8.313],
     [-9, 3.87, -8.045, 7.576],
-    [-8.156, -1.84, -6.561, 2.085],
-    [6.602, -0.587, 8.152, 3.411],
+    [-8.661, 0.51, -7.043, 3.991],
+    [-4.753, 5.147, -3.345, 8.498],
     [2.879, -8.821, 8.516, -6.571],
     [6.601, -6.475, 7.821, -5.125],
-    [-9, -9, -4.512, -4.512],
-    [-8.381, -5.349, -5.046, -3.285],
-    [-5.349, -8.381, -3.285, -5.046],
-    [-7.849, -4.117, -6.14, -2.756],
-    [-4.117, -7.849, -2.756, -6.14],
-    [-6.574, -6.574, -4.368, -4.368],
   ]
+  // Cover the diagonal apron, including the raised side steps, with
+  // short axis-aligned sections for the shared navigation mesh.
+  for (let i = 0; i < 22; i++) {
+    const x = -8.64 + i * 0.533
+    const limit = Math.min(-x - 1.886, x + 0.533 + 7.962)
+    blocks.push([x, -9, x + 0.533, limit])
+  }
+  blocks.push([-3.707, 1.111, -2.014, 2.958], [1.111, -3.707, 2.958, -2.014])
+  auditorium(scene, blocks)
   return {
     spots,
     blocks,
     update(game) {
       organ(game)
-      dance(game)
+      show(game)
     },
   }
 }

@@ -249,7 +249,7 @@ export class ChristmasAudio {
       const notes = chords[chord]
       const t = this.next + (i % 3 === 2 ? 0.012 : 0)
       const globe = this.settings.scene === 'globe'
-      if (this.settings.music && !this.settings.muted) {
+      if (this.settings.music && !this.settings.muted && !this.performing) {
         if (i === 0) {
           for (const n of notes.slice(1)) {
             this.tone(this.music, t, pitch(n) * 0.999, globe ? 0.023 : 0.04, 3.7, this.felt, 0.58)

@@ -1,4 +1,4 @@
-// Flat view of the same six toy costumes used by people.js. The wardrobe
+// Flat view of the same toy costumes used by people.js. The wardrobe
 // preview and the compatibility renderer share the same colours and poses.
 const milk = '#fff7df',
   gold = '#ffbd37',
@@ -13,6 +13,9 @@ const uniforms = [
   ['#be5b39', milk, '#f7a573', '#554165', brown],
   ['#a43380', '#ffabcf', '#ffda96', '#55296d', ink],
   ['#20bad4', '#154c91', '#ffa130', '#263c77', '#154c91'],
+  ['#573987', '#2d184a', milk, '#382150', '#261734'],
+  ['#13795e', '#152e3e', milk, '#193345', '#402230'],
+  ['#64bbff', '#f0fcff', '#89bbff', '#c4f5ff', '#506bc7'],
 ]
 const paths = new Map()
 function path(d) {
@@ -121,8 +124,19 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     bar(fold(cuff, 20, 14), -12, 20, 24, 10, 5)
     c.restore()
   }
+  function gem(color, x, y, w, h, star = false) {
+    c.beginPath()
+    const count = star ? 10 : 4
+    for (let i = 0; i < count; i++) {
+      const a = (i * 2 * PI) / count
+      const r = star && i % 2 ? 0.5 : 1
+      c.lineTo(x + sin(a) * w * r, y - cos(a) * h * r)
+    }
+    c.closePath()
+    paint(color)
+  }
   function jacket() {
-    const width = female && outfit !== 5 ? 35 : 31
+    const width = outfit === 8 || (female && outfit !== 5) ? 35 : 31
     c.save()
     c.scale(width / 31, 1)
     paint(
@@ -159,6 +173,29 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
       for (const s of sides) oval(cuff, s * 7, -82, 9, 6, s * 0.35)
       oval(gold, 0, -82, 4)
       oval(gold, 0, -70, 3)
+    } else if (outfit === 6) {
+      bar('#bf173f', -29, -65, 58, 7)
+      gem(milk, 0, -81, 12, 16)
+      for (const s of sides) oval(red, s * 9, -84, 10, 6, -s * 0.21)
+      oval(gold, 0, -84, 4)
+      gem(gold, 0, -61, 7, 7, true)
+    } else if (outfit === 7) {
+      for (const s of sides) {
+        oval('#164242', 11 * s, -83, 6, 13, s * 0.74)
+        for (const y of [-73, -63]) oval(gold, 8 * s, y, 3)
+      }
+      gem(red, 0, -85, 5, 8)
+      paint(gold, path('M6 -64Q16 -48 28 -63Q16 -52 6 -66Z'))
+      oval(gold, 21, -62, 6)
+      oval(milk, 21, -62, 4.25)
+    } else if (outfit === 8) {
+      bar('#5a78cc', -30, -67, 60, 7)
+      for (const s of sides) {
+        oval('#aee8ff', 16 * s, -77, 20, 9, -s * 0.19)
+        oval(cuff, 15 * s, -83, 19, 7, -s * 0.22)
+      }
+      gem('#3974e6', 0, -78, 7, 11)
+      gem('#cbfbff', 0, -80, 3, 4)
     } else {
       bar(cuff, -2, -86, 4, 37)
       oval(glove, -13, -75, 5, 17, -0.23)
@@ -192,6 +229,31 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
       oval(cuff, -7, -56, 6)
       for (const s of sides) oval(cuff, 30 + s * 5, -30, 7, 10, s * 0.54)
       oval(gold, 30, -30, 4)
+    } else if (outfit === 6) {
+      paint(coat, path('M-38 -66H38L34 -27H-34Z'))
+      bar(cuff, -39, -69, 78, 8)
+      bar('#c9284b', -38, -43, 76, 16)
+      bar(gold, -38, -44, 76, 3)
+      bar(cuff, -50, -31, 100, 8)
+      if (showFace) gem(gold, direction * 27 + 13, -37, 10, 10, true)
+    } else if (outfit === 7) {
+      paint(coat, path('M-42 -25L-51 -45Q-51 -57 0 -57Q51 -57 51 -45L42 -25Z'))
+      bar(cuff, -43, -35, 86, 12)
+      for (const y of [-49, -36]) bar(gold, -46, y, 92, 2.8)
+      if (showFace) {
+        oval(cuff, direction * 18, -22, 35, 5)
+        const dx = direction * 29
+        for (const s of sides) oval(gold, dx + s * 12, -42, 9, 2, s * -0.19)
+        oval(gold, dx, -42, 6.5)
+      }
+    } else if (outfit === 8) {
+      bar('#6780db', -42, -35, 84, 12)
+      bar(cuff, -43, -28, 86, 5)
+      for (let i = -2; i <= 2; i++) {
+        gem(i % 2 ? '#a5eeff' : '#51bffc', i * 18, -44 + abs(i) * 3, 12, 22 - abs(i) * 2)
+        oval(cuff, i * 18, -32, 5)
+      }
+      if (showFace) gem('#3550c1', direction * 26, -34, 7, 10)
     } else {
       paint(cuff, path('M-48 0C-48 -71 48 -71 48 0H40C40 -58 -40 -58 -40 0Z'))
       for (const s of sides) {
@@ -262,6 +324,7 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     c.restore()
   }
   function body() {
+    if (outfit === 6) paint('#c0214c', path('M-26 -87L-40 -39Q0 -26 40 -39L26 -87Z'))
     for (const s of sides) legs(s)
     c.save()
     c.translate(0, bob)

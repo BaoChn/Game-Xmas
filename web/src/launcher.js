@@ -107,16 +107,23 @@ function postcard(style, images, choice) {
   return frame
 }
 
-export function showPicker(host, images, choose) {
+export function showPicker(host, images, choose, saved) {
   const stage = mount(host)
   const prompt = document.createElement('p')
-  prompt.textContent = '选择游玩风格'
+  prompt.textContent = '游玩风格'
   stage.querySelector('header').append(prompt)
   const options = document.createElement('div')
   options.className = 'launch-options'
   let selected = false
   for (const style of Object.keys(worlds)) {
     const card = postcard(style, images, true)
+    card.dataset.style = style
+    if (style === saved) {
+      const badge = document.createElement('span')
+      badge.className = 'last-played'
+      badge.textContent = '上次游玩'
+      card.append(badge)
+    }
     card.onclick = () => {
       if (selected) return
       selected = true
@@ -125,6 +132,10 @@ export function showPicker(host, images, choose) {
     options.append(card)
   }
   stage.append(options)
+  const bar = document.createElement('div')
+  bar.className = 'launch-download'
+  stage.append(bar)
+  return progressBar(bar)
 }
 
 function bytes(n) {
@@ -136,6 +147,11 @@ function bytes(n) {
 export function showProgress(host, images, style) {
   const stage = mount(host)
   const card = postcard(style, images, false)
+  stage.append(card)
+  return progressBar(card)
+}
+
+function progressBar(card) {
   const panel = document.createElement('div')
   panel.className = 'launch-progress'
   panel.innerHTML = `<div class="launch-meter" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
@@ -148,7 +164,6 @@ export function showProgress(host, images, style) {
   const amount = panel.querySelector('.launch-bytes')
   const percent = panel.querySelector('strong')
   card.append(panel)
-  stage.append(card)
   let failure
   function update(loaded, total, local = false, verifying = false) {
     if (failure) {
@@ -169,9 +184,9 @@ export function showProgress(host, images, style) {
       percent.textContent = pct + '%'
     }
   }
-  function ready() {
-    update(1, 1, true)
-    msg.textContent = '场景已就绪'
+  function ready(text = '场景已就绪') {
+    update(1, 1)
+    msg.textContent = text
     amount.textContent = ''
   }
   function error(retry, cancel, switching) {
@@ -192,5 +207,12 @@ export function showProgress(host, images, style) {
     again.focus({ preventScroll: true })
   }
   update(0, 0)
-  return { update, ready, error }
+  return {
+    update,
+    ready,
+    error,
+    status: (text) => {
+      msg.textContent = text
+    },
+  }
 }

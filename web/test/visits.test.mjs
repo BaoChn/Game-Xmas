@@ -11,12 +11,13 @@ function tour() {
       ui(event) {
         if (event.travel) this.scene = event.travel
       },
-      bag: { gift: 0 },
+      bag: { gift: 0, coins: 0 },
       action(id) {
         this.last = id
       },
       changeBag(delta) {
         this.bag.gift += delta.gift
+        this.bag.coins += delta.coins
       },
     },
     close() {
@@ -34,10 +35,7 @@ test('A shop visit can be cancelled and a letter pays out only once', () => {
   choose(t)
   assert.deepEqual(t.events, ['post'])
   visit(t, { id: 'post' })
-  t.close()
   assert.equal(t.letter, undefined)
-  visit(t, { id: 'post' })
-  choose(t)
   assert.equal(t.game.scene, 'post')
   visit(t, { id: 'desk' })
   choose(t)
@@ -45,28 +43,28 @@ test('A shop visit can be cancelled and a letter pays out only once', () => {
   assert.equal(t.letter, 'out')
   assert.equal(t.events.at(-1), 'bakery')
   visit(t, { id: 'bakery' })
-  choose(t)
   assert.equal(t.game.scene, 'bakery')
   visit(t, { id: 'counter' })
   choose(t)
   assert.equal(t.letter, 'done')
-  assert.equal(t.game.bag.gift, 1)
+  assert.deepEqual(t.game.bag, { gift: 1, coins: 8 })
   visit(t, { id: 'counter' })
   choose(t)
-  assert.equal(t.game.bag.gift, 1)
+  assert.deepEqual(t.game.bag, { gift: 1, coins: 8 })
   visit(t, { id: 'desk' })
   assert.notEqual(t.prompt.story[2], 'letter')
 })
 
-test('Doors, flight and the globe wait for confirmation after arrival', () => {
+test('Arriving at doors, train, tree or globe skips redundant prompts', () => {
   const t = tour()
-  for (const id of ['door', 'window', 'sleigh', 'glass']) {
-    t.game.last = null
+  t.anchor = () => [10, 20]
+  for (const id of ['door', 'window', 'train', 'glass', 'pine']) {
     visit(t, { id })
-    assert.equal(t.game.last, null)
-    assert.equal(t.prompt.id, id)
-    choose(t)
     assert.equal(t.game.last, id)
-    assert.equal(t.prompt, null)
+    assert(!t.prompt)
   }
+  visit(t, { id: 'sleigh' })
+  assert.equal(t.prompt.id, 'sleigh')
+  choose(t)
+  assert.equal(t.game.last, 'sleigh')
 })

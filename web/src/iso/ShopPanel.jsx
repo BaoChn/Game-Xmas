@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Fish, Mail, Stamp, X } from 'lucide-react'
+import { OutfitMirror } from './Wardrobe'
+import { wardrobe } from './people'
+import { day, buy, owns, prices } from '../market'
+import { Coins, Shirt, Check, ChevronLeft, ChevronRight, Fish, Mail, Stamp, X } from 'lucide-react'
 import { Icon } from '../panels'
 import { read, save } from '../data'
 import { art, previews } from '../art'
@@ -9,20 +12,29 @@ import './shop.css'
 // These rates also account for opening a gift (2 fish) and trading socks
 // (3 for 5 fish) in the backpack. A round trip can never grow the balance.
 const offers = [
-  ['gift', 1, 'fish', 2],
+  ['gift', 1, 'coins', 2],
   ['fish', 5, 'stocking', 3],
   ['stocking', 1, 'fish', 2],
 ]
 
 function Counter({ game }) {
-  const [message, say] = useState('乘雪橇收集礼物，来这里换点好东西吧。')
+  const [message, say] = useState('三只圣诞袜可以换五块鱼饼。')
   function trade(item, n, cost, price) {
-    if (!game.changeBag({ [cost]: -price, [item]: n })) return say('背包里的' + supplies[cost] + '不够了。')
+    if (!game.changeBag({ [cost]: -price, [item]: n }))
+      return say('背包里的' + (cost === 'coins' ? '星币' : supplies[cost]) + '不够了。')
     game.audio.play('gift')
     say('已装进背包 · ' + supplies[item] + ' × ' + n)
   }
   return (
     <>
+      <button className="coin-purse" onClick={() => game.ui({ popup: 'outfits' })}>
+        <Shirt size={18} />
+        服饰商店
+        <span>
+          <Coins size={17} /> {game.bag.coins} 星币
+        </span>
+        <ChevronRight size={16} />
+      </button>
       <div className="shop-stock">
         {offers.map(([id]) => (
           <span key={id}>
@@ -39,8 +51,8 @@ function Counter({ game }) {
                 {supplies[item]} × {n}
               </strong>
               <small>
-                需要 {price} {cost === 'fish' ? '块' : '只'}
-                {supplies[cost]}
+                需要 {price} {cost === 'fish' ? '块' : cost === 'coins' ? '枚' : '只'}
+                {cost === 'coins' ? '星币' : supplies[cost]}
               </small>
             </div>
             <button
@@ -62,7 +74,7 @@ function Counter({ game }) {
 const bakeTime = 2600
 const zones = {
   early: '还软软的，下次再烤一会儿。',
-  good: '金黄酥脆！获得圣诞礼盒 × 1',
+  good: '金黄酥脆！圣诞礼盒 × 1 · 星币 +2',
   late: '边缘烤焦了，下次早点出炉吧。',
 }
 
@@ -81,7 +93,7 @@ function Oven({ game }) {
     start.current = null
     const outcome = heat < 60 ? 'early' : heat > 82 ? 'late' : 'good'
     setPhase(outcome)
-    if (outcome === 'good') game.changeBag({ gift: 1 })
+    if (outcome === 'good') game.changeBag({ gift: 1, coins: 2 })
     game.audio.play(outcome === 'good' ? 'success' : 'tap')
   }
   useEffect(() => {
@@ -108,19 +120,12 @@ function Oven({ game }) {
       <div className="oven-gauge" ref={dial}>
         <i />
       </div>
-      <p role="status">{zones[phase] || '指针移进金色区时，按「出炉」赢礼盒。'}</p>
+      <p role="status">{zones[phase] || '在金色区出炉可获礼盒和 2 枚星币。'}</p>
       <button className="primary" onClick={press}>
         {baking ? '出炉' : phase === 'ready' ? '开始烘烤' : '再烤一盘'}
       </button>
     </>
   )
-}
-
-function day() {
-  const now = new Date()
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map((n) => String(n).padStart(2, '0'))
-    .join('.')
 }
 
 function Sweets({ game }) {
@@ -130,10 +135,10 @@ function Sweets({ game }) {
     const today = day()
     if (read('sweets', '') === today) return setClaimed(true)
     if (!save('sweets', today)) return say('请先允许浏览器保存领取记录。')
-    game.changeBag({ gift: 1 })
+    game.changeBag({ gift: 1, coins: 2 })
     game.audio.play('gift')
     setClaimed(true)
-    say('糖果礼盒 × 1 已放进背包。')
+    say('已领取糖果礼盒 × 1 · 星币 +2')
   }
   return (
     <>
@@ -141,7 +146,9 @@ function Sweets({ game }) {
         <Icon i={5} />
         <Icon i={0} />
       </div>
-      <p role="status">{message || (claimed ? '明天也来领一盒吧。' : '薄荷拐杖糖装好啦。每天送你一盒！')}</p>
+      <p role="status">
+        {message || (claimed ? '明天也来领一盒吧。' : '薄荷拐杖糖装好啦。每天送一盒和 2 枚星币！')}
+      </p>
       <button className="primary" disabled={claimed} onClick={collect}>
         {claimed ? (
           <>
@@ -290,7 +297,63 @@ function Stamps({ game }) {
   )
 }
 
+function Outfits({ game }) {
+  const [id, setId] = useState(() => game.previewOutfit || 6)
+  const [result, say] = useState('')
+  const price = prices[id],
+    owned = owns(game.bag, id)
+  const name = wardrobe.outfit[id]
+  const worn = game.tour.look.outfit === id
+  const enough = game.bag.coins >= price
+  function select(value) {
+    game.previewOutfit = value
+    setId(value)
+    say('')
+  }
+  function wear() {
+    if (!owned && !buy(game, id)) return
+    const saved = game.tour.dress({ ...game.tour.look, outfit: id })
+    game.audio.play('success')
+    say(saved ? (owned ? '已换上' : '已购入并换上') + name : '本次已穿戴，浏览器未能保存')
+  }
+  return (
+    <>
+      <div className="tailor">
+        <OutfitMirror game={game} look={{ ...game.tour.look, outfit: id }} />
+        <div className="tailor-options">
+          <b>
+            <Coins size={18} />
+            {game.bag.coins} 星币
+          </b>
+          {Object.keys(prices)
+            .map(Number)
+            .map((value) => (
+              <button key={value} aria-pressed={value === id} onClick={() => select(value)}>
+                <strong>{wardrobe.outfit[value]}</strong>
+                <small>{owns(game.bag, value) ? '已拥有' : prices[value] + ' 星币'}</small>
+              </button>
+            ))}
+        </div>
+      </div>
+      <small role="status">{result || '接满一车乘客得 20 星币，成功投喂得 1 星币。'}</small>
+      <div className="tailor-actions">
+        <button onClick={() => game.ui({ popup: 'counter' })}>物品兑换</button>
+        <button className="primary" disabled={worn || (!owned && !enough)} onClick={wear}>
+          {worn
+            ? '已穿戴'
+            : owned
+              ? '换上这套'
+              : enough
+                ? '购买并穿戴 · ' + price
+                : '还差 ' + (price - game.bag.coins) + ' 星币'}
+        </button>
+      </div>
+    </>
+  )
+}
+
 const shops = {
+  outfits: ['服饰商店', Outfits],
   counter: ['圣诞商店', Counter],
   oven: ['烤姜饼', Oven],
   sweets: ['糖果屋', Sweets],

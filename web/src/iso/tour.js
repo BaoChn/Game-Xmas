@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { read, save, clamp } from '../data'
 import { makePerson, wardrobe } from './people'
+import { owns, day } from '../market'
 import { moving } from '../lighting'
 import { Walker } from './walk'
 import { makeMap, residents } from './map'
@@ -81,10 +82,51 @@ function citizen(scene, [id, name, from, to, gender, hair, outfit], i) {
 }
 
 const guests = [
-  ['host', '领舞者雅拉', [-3.65, 1.2], [-3.65, 3.65], 1, 2, 4],
-  ['guest', '舞伴卢卡', [3.9, -0.95], [3.9, 1.98], 0, 1, 5],
-  ['player', '乐手罗宾', [0.52, -6.83], [2.5, -6.83], 0, 2, 2],
+  ['host', '剧场经理雅拉', [-5.27, 5.47], [-5.27, 7.12], 1, 2, 4],
+  ['guest', '服装师卢卡', [5.72, -1.75], [7.57, -1.75], 0, 1, 5],
+  ['player', '乐手罗宾', [-6.23, 4.08], [-4.98, 4.49], 0, 2, 2],
 ]
+
+// The principal and two soloists have their own elevated stage, separate
+// from the walkable auditorium. The same poses drive the projected view.
+function cast(scene) {
+  return [6, 8, 7].map((outfit, i) => {
+    const look = { gender: i % 2, hair: [1, 3, 0][i], outfit }
+    const actor = makePerson(look)
+    const shadow = attachment(scene, actor)
+    actor.object.scale.setScalar(1.22)
+    const state = { yaw: 0, speed: 0, stride: 0, wave: 0 }
+    return {
+      actor,
+      look,
+      state,
+      update(game, tour) {
+        const t = 16 - tour.showTime
+        actor.object.visible = shadow.visible = tour.dancing
+        if (!tour.dancing) return
+        const side = i - 1
+        const beat = t * Math.PI * 3
+        const pulse = Math.sin(beat / 2 + i)
+        const bow = Math.max(0, Math.sin((Math.PI * (t - 14)) / 2)) * (t >= 14 ? 1 : 0)
+        const u = side * (2.45 + 0.62 * Math.sin(beat / 6)) + 0.34 * Math.sin(beat / 3)
+        const d = 0.34 * Math.cos(beat / 6 + i)
+        const x = -2.42 + (u + d) * Math.SQRT1_2,
+          z = -2.42 + (d - u) * Math.SQRT1_2
+        const spin =
+          2 * Math.PI * clamp((t - 3.8 - i * 0.45) / 1.3, 0, 1) +
+          2 * Math.PI * clamp((t - 11 + i * 0.32) / 1.5, 0, 1)
+        state.yaw = Math.PI / 4 + spin + 0.28 * pulse
+        state.wave = t > 14 ? 0 : 0.7 + 0.3 * pulse
+        state.speed = t > 14 ? 0 : 2.55
+        state.stride = 2.6 * t + side
+        actor.object.rotation.set(0.55 * bow, state.yaw, 0.08 * pulse, 'YXZ')
+        actor.object.position.set(x, 1.32 + (t < 14 ? 0.18 * Math.max(0, pulse) : 0), z)
+        shadow.position.set(x, 1.354, z)
+        actor.update(game.t + i, state)
+      },
+    }
+  })
+}
 
 function build(id) {
   const map = makeMap(id)
@@ -98,6 +140,7 @@ function build(id) {
       ['clerk', baker ? '面包师安娜' : '邮差小松', map.clerk, map.clerk, baker ? 1 : 0, 1, baker ? 3 : 2],
     ]
   }
+  if (id === 'arch') map.cast = cast(map.scene)
   map.people = people.map((r, i) => citizen(map.scene, r, i))
   if (map.clerk) map.people[0].spot.stand = [0, 0]
   map.spots = [...map.spots.map((s) => ({ ...s })), ...map.people.map((p) => p.spot)]
@@ -172,11 +215,14 @@ export class Tour {
         Number.isInteger(stored[k]) && range[stored[k]] ? stored[k] : 0,
       ]),
     )
+    if (!owns(game.bag, this.look.outfit)) this.look.outfit = 0
   }
   show(scene) {
     this.close(false)
     this.melody = 0
     this.dancing = false
+    this.showTime = this.stageFocus = 0
+    this.game.audio.performing = false
     this.wave = 0
     if (scene === 'globe') return 0
     this.map = this.maps[scene] ??= build(scene)
@@ -198,6 +244,7 @@ export class Tour {
     map.foot = attachment(map.scene, map.hero)
   }
   dress(look) {
+    if (!owns(this.game.bag, look.outfit)) return false
     this.look = { ...look }
     this.changeHero()
     this.game.dirty = true
@@ -267,6 +314,7 @@ export class Tour {
     return edge > (map.room ? 9.4 : 15.4) ? (map.room ? 'sparkle' : 'sky') : [gx, gz]
   }
   click(action, x, y) {
+    if (this.dancing) return
     this.close()
     if (this.game.chat) this.game.closeChat()
     if (action === 'hero') return visit(this, { id: 'hero', name: '我的角色' })
@@ -323,10 +371,33 @@ export class Tour {
     this.stick = [0, 0]
     if (sync && changed) this.game.sync()
   }
+  startShow() {
+    this.close(false)
+    this.showTime = 16
+    this.melody = 8
+    this.lastBeat = -1
+    this.dancing = true
+    this.game.audio.performing = true
+    this.game.sync()
+  }
+  stopShow(finished = false) {
+    if (!this.dancing) return
+    this.dancing = this.game.audio.performing = false
+    this.showTime = this.melody = 0
+    const today = day()
+    const prize =
+      finished && read('curtain', '') !== today && save('curtain', today) && this.game.changeBag({ coins: 6 })
+    if (finished) {
+      this.game.audio.play('success')
+      this.game.ui({ message: prize ? '谢幕 · 星币 +6' : '演出结束，感谢观看！' })
+    }
+    this.game.sync()
+  }
   step(dt, horizontal, vertical) {
     const { walker: w, game } = this
     let a = horizontal + this.stick[0],
       b = vertical + this.stick[1]
+    if (this.dancing) a = b = 0
     if (a || b) {
       if (this.pending || this.prompt) {
         this.pending = null
@@ -346,7 +417,11 @@ export class Tour {
       this.melody = Math.max(0, this.melody - dt)
       if (this.lastBeat !== beat) game.audio.organ(beat)
       this.lastBeat = beat
-      if (this.dancing && !this.melody) this.melody = 8
+      if (this.dancing) {
+        this.showTime = Math.max(0, this.showTime - dt)
+        if (!this.showTime) this.stopShow(true)
+        else if (!this.melody) this.melody = this.showTime
+      }
     }
     if (arrived && this.pending) {
       const spot = this.pending
@@ -359,12 +434,13 @@ export class Tour {
   }
   draw(dt) {
     const { game, map, walker: w } = this
+    this.stageFocus = clamp(this.stageFocus + (this.dancing ? 1 : -1) * dt * 1.4, 0, 1)
     this.view.update(dt)
     map.update(game)
     for (const node of map.live) moving(node)
-    const dancing = this.dancing && !w.air && w.speed < 0.1 && !w.goal && !this.prompt
-    map.hero.object.position.set(w.x, w.y + (dancing ? 0.16 * Math.abs(Math.sin(game.t * 4.1)) : 0), w.z)
-    map.hero.object.rotation.y = w.yaw + (dancing ? game.t * 2.1 : 0)
+    const dancing = this.dancing
+    map.hero.object.position.set(w.x, w.y + (dancing ? 0.036 * Math.abs(Math.sin(game.t * 4.1)) : 0), w.z)
+    map.hero.object.rotation.y = w.yaw
     const motion = (map.motion = {
       speed: dancing ? 2.7 : w.speed,
       stride: dancing ? game.t * 3.2 : w.stride,
@@ -381,6 +457,7 @@ export class Tour {
       map.target.position.set(x, w.groundAt(x, z) + 0.15, z)
       map.target.scale.setScalar(1 + 0.14 * Math.sin(7 * game.t))
     }
+    if (map.cast) for (const performer of map.cast) performer.update(game, this)
     for (const person of map.people) person.update(game, dt, this)
     const { renderer, canvas, anchors } = game.objects
     const aspect = canvas.width / canvas.height

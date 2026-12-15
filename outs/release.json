@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "revision": 1797325486224,
+  "common": {
+    "name": "common-LRbZXtyGALqW.toml",
+    "bytes": 6906218,
+    "hash": "UMXmRq9YtkcUFAwl5hYJvAEVp5DWBvfwf5Cb2A3283ef5J80XPbE/5apzh32K4Rq"
+  },
+  "iso": {
+    "name": "iso-LRbZXtyGALqW.toml",
+    "bytes": 1469715,
+    "hash": "n+ETf1fd86rdA4+gXQzwRxHDf1GxtOq6Owb0g9dbJ4zotn4Ep9QGuiJeHZ9yOJJ3"
+  },
+  "three": {
+    "name": "three-LRbZXtyGALqW.toml",
+    "bytes": 1472233,
+    "hash": "ESkJ4PTdzXaibFr0eCN52yw/h4VRO3expIh66q10NnATmLeMZY2/ZHC1yVQ+Tu5+"
+  }
+}

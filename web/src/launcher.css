@@ -485,3 +485,60 @@
     animation: none;
   }
 }
+#launch .launch-stage:has(.launch-download) {
+  gap: clamp(14px, 3.6vh, 44px);
+}
+#launch .launch-download {
+  width: min(100%, 620px, 87vh);
+}
+#launch .launch-download .launch-progress {
+  padding: 0;
+}
+#launch .launch-download .launch-error {
+  padding: 0 0 8px;
+}
+#launch .last-played {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 13px;
+  color: #ffe6a8;
+  padding: 5px 13px;
+  border: 1px solid #f5d396b3;
+  border-radius: 24px;
+  background: #0c2146ec;
+}
+#launch button.launch-card.selected {
+  box-shadow:
+    0 0 0 2px #ffe5a8,
+    0 0 36px #ffbf5966;
+}
+#launch button.launch-card:disabled:not(.selected) {
+  opacity: 0.56;
+}
+@media (orientation: portrait) and (max-width: 800px) {
+  #launch .launch-stage:has(.launch-download) {
+    gap: clamp(12px, 2vh, 22px);
+  }
+  #launch .launch-options {
+    width: min(100%, 560px, calc(58svh - 146px));
+  }
+  #launch .launch-download {
+    width: min(100%, 560px);
+  }
+  #launch .launch-download .launch-readout {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 610px) {
+  #launch .launch-stage:has(.launch-download) {
+    gap: 2.3vh;
+  }
+  #launch .launch-options {
+    width: min(100%, 148vh);
+  }
+  #launch .launch-download .launch-readout {
+    margin-top: 3px;
+  }
+}

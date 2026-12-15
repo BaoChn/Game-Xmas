@@ -4,9 +4,9 @@ export const scenes = {
   snow: '圣诞小镇',
   room: '暖炉客厅',
   globe: '水晶之梦',
-  bakery: '姜饼面包房',
+  bakery: '姜饼商店',
   post: '雪松邮局',
-  arch: '蓝拱礼堂',
+  arch: '星光大剧场',
 }
 export const items = [
   '礼物',

@@ -1,3 +1,4 @@
+import { TrainRun } from './train'
 import { Tour } from './iso/tour'
 import { FlightRun, CatVisit, initialBag } from './play'
 import { lanterns, SnowBuild, validSnowy } from './snowPlay'
@@ -91,6 +92,7 @@ export class Adventure {
       prompt: this.tour.prompt,
       destination: this.tour.pending?.name,
       exploring: this.exploring,
+      watching: this.tour.dancing,
       snowy: this.snowy,
       lamps: this.lamps,
       count: this.decorations.length,
@@ -232,10 +234,18 @@ export class Adventure {
         play('firework')
         this.ui({ reward: 1 })
         break
-      case 'pine':
+      case 'pine': {
+        const effects = ['particles', 'snowflakes', 'lights']
+        const index = (effects.indexOf(this.treeFx) + 1) % effects.length
+        this.treeFx = effects[index]
         this.magic = 5
+        this.ui({ message: ['星尘环绕', '六角雪花', '彩灯闪耀'][index] })
         fx.burst(x, y)
         play('star')
+        break
+      }
+      case 'train':
+        this.enter('train')
         break
       case 'snow':
       case 'sparkle':
@@ -311,6 +321,7 @@ export class Adventure {
   }
   placeSnowy(style) {
     if (!validSnowy(style)) return
+    const first = !this.snowy
     this.snowy = style
     const saved = save('snowy', style)
     this.sawFireworks = false
@@ -322,7 +333,14 @@ export class Adventure {
     this.wave = 2.1
     this.fx.burst(...this.tour.anchor(this.tour.spots.find((s) => s.id === 'little')), false, true, 1.4)
     this.audio.play('success')
-    this.ui({ message: saved ? '小雪来做伴啦！点她可以换装。' : '小雪已加入庭院，浏览器未能保存作品。' })
+    if (first) this.changeBag({ coins: 5 })
+    this.ui({
+      message: saved
+        ? first
+          ? '小雪来做伴啦！星币 +5'
+          : '小雪换上新装了！'
+        : '小雪已加入庭院，浏览器未能保存作品。',
+    })
   }
   enter(mode, editSnowy = false) {
     if (this.edit) this.leaveMode()
@@ -333,11 +351,13 @@ export class Adventure {
     this.tour.close(false)
     if (mode === 'cat') this.objects.show('room', this.config.quality)
     this.mini =
-      mode === 'flight'
-        ? new FlightRun(this)
-        : mode === 'snowman'
-          ? new SnowBuild(this, editSnowy)
-          : new CatVisit(this)
+      mode === 'train'
+        ? new TrainRun(this)
+        : mode === 'flight'
+          ? new FlightRun(this)
+          : mode === 'snowman'
+            ? new SnowBuild(this, editSnowy)
+            : new CatVisit(this)
     this.fx.particles = []
     this.world.style.backgroundImage = 'none'
     this.root.style.cursor = 'default'

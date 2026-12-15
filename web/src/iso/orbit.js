@@ -68,7 +68,15 @@ export class Orbit {
     camera.position.copy(pivot).add(eye)
     camera.aspect = aspect
     camera.fov = 42 + (1 - wide) * 12
-    camera.lookAt(pivot)
+    if (this.tour.stageFocus) {
+      const f = smooth(this.tour.stageFocus)
+      const target = new T.Vector3(-2.42, 3.22, -2.42)
+      const audience = new T.Vector3()
+        .setFromSphericalCoords(Math.max(12.65, 14.4 / aspect), 1.22, pi / 4)
+        .add(target)
+      camera.position.lerp(audience, f)
+      camera.lookAt(target.lerp(pivot, 1 - f))
+    } else camera.lookAt(pivot)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }

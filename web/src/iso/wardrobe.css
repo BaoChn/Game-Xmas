@@ -14,7 +14,7 @@
   align-items: stretch;
 }
 .wardrobe-mirror {
-  grid-area: mirror;
+  min-height: 212px;
   position: relative;
   border-radius: 70px 70px 14px 14px;
   overflow: hidden;
@@ -27,6 +27,10 @@
     inset 0 0 0 4px #f0be72,
     inset 0 2px 20px #111a35ad,
     0 1px 1px #fff;
+}
+.wardrobe .wardrobe-mirror {
+  grid-area: mirror;
+  min-height: 0;
 }
 .wardrobe-mirror > div {
   position: absolute;
@@ -226,7 +230,7 @@
   mask-image: linear-gradient(black 88%, transparent 100%);
 }
 
-@media (min-width: 540px) and (min-height: 670px) {
+@media (min-width: 540px) and (min-height: 720px) {
   .panel.bag:has(.wardrobe) {
     width: min(550px, calc(100vw - 40px));
   }
@@ -234,7 +238,8 @@
     grid-template-columns: 43% minmax(0, 1fr);
     gap: 16px 20px;
   }
-  .wardrobe-mirror {
+  .wardrobe-mirror,
+  .wardrobe .wardrobe-mirror {
     min-height: 245px;
     border-radius: 98px 98px 15px 15px;
   }
@@ -258,5 +263,37 @@
   .wardrobe-mirror button:first-of-type {
     font-size: 0;
     gap: 0;
+  }
+}
+
+.wardrobe-actions button.outfit-shop {
+  border-radius: 9px;
+  background: #396447;
+  color: #fff0c4;
+  font-weight: 600;
+  padding-inline: 13px;
+  gap: 5px;
+}
+@media (max-height: 610px) {
+  .wardrobe-options.outfit {
+    row-gap: 4px;
+  }
+  .wardrobe-options.outfit button {
+    min-height: 28px;
+  }
+  .wardrobe {
+    row-gap: 8px;
+  }
+}
+@media (max-height: 410px) and (min-width: 500px) {
+  .wardrobe-options button,
+  .wardrobe-options.outfit button {
+    min-height: 24px;
+  }
+  .wardrobe {
+    row-gap: 4px;
+  }
+  .wardrobe-options {
+    row-gap: 4px;
   }
 }

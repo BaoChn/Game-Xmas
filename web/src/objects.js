@@ -1,4 +1,6 @@
 import { makeWorkshop, drawWorkshop } from './snowScene'
+import { makeTrain } from './trainScene'
+import { drawTrain } from './trainFallback'
 import { makeFlight } from './flight'
 import { drawFlight } from './flightFallback'
 import { art } from './art'
@@ -146,6 +148,7 @@ export class Objects {
     const { canvas, renderer } = this
     const { lastW: w, lastH: h, mini } = game
     if (!renderer) {
+      if (mini.id === 'train') return drawTrain(canvas, mini)
       if (mini.id === 'flight') return drawFlight(canvas, mini)
       if (mini.id === 'snowman') return drawWorkshop(canvas, game)
       if (!this.catImage) {
@@ -166,16 +169,17 @@ export class Objects {
       )
       return
     }
-    if (mini.id === 'flight') {
-      if (!this.cache.flight) {
+    if (mini.id === 'flight' || mini.id === 'train') {
+      if (!this.cache[mini.id]) {
         const scene = new T.Scene()
         scene.environment = this.env.texture
         scene.environmentIntensity = 0.47
-        this.cache.flight = { scene, ...makeFlight(scene) }
+        const create = mini.id === 'flight' ? makeFlight : makeTrain
+        this.cache[mini.id] = { scene, ...create(scene) }
       }
-      const flight = this.cache.flight
-      flight.update(mini, w / h)
-      renderer.render(flight.scene, flight.camera)
+      const level = this.cache[mini.id]
+      level.update(mini, w / h)
+      renderer.render(level.scene, level.camera)
     } else if (mini.id === 'snowman') {
       if (!this.cache.workshop) {
         const scene = new T.Scene()

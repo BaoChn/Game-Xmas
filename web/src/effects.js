@@ -139,7 +139,7 @@ export class Effects {
   play(game) {
     const c = this.c
     c.clearRect(0, 0, W, H)
-    if (game.mini.id === 'flight') return
+    if (game.mini.id === 'flight' || game.mini.id==='train') return
     c.save()
     c.translate(game.left, game.top)
     c.scale(1 / game.scale, 1 / game.scale)

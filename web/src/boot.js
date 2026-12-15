@@ -4,7 +4,55 @@ import iso from './art/cover-iso.webp?inline'
 import three from './art/cover-three.webp?inline'
 
 const images = { iso, three }
-const packs = __XMAS_PACKS__
+const embedded = __XMAS_PACKS__
+const raw = 'https://raw.githubusercontent.com/BaoChn/Game-Xmas/main/outs/'
+let packs = embedded
+const inflight = new Map()
+let localFallback = false
+let direct = false
+const transferred = {}
+const groups = ['common', 'iso', 'three']
+
+// Only the repository itself may publish new executable hashes. Fetch a
+// complete, versioned snapshot once per page, never across a style change.
+async function checkRelease() {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 4200)
+  try {
+    const r = await fetch(raw + 'release.json?t=' + Date.now(), {
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: abort.signal,
+    })
+    if (!r.ok) return
+    const next = await r.json()
+    if (
+      next.format !== embedded.format ||
+      !Number.isSafeInteger(next.revision) ||
+      next.revision <= embedded.revision
+    )
+      return
+    const suffix = next.common.name.slice(7)
+    if (!/^[a-zA-Z]{12}\.toml$/.test(suffix)) return
+    if (
+      groups.every((k) => {
+        const m = next[k]
+        return (
+          m.name === k + '-' + suffix &&
+          /^[A-Za-z0-9+/]{64}$/.test(m.hash) &&
+          Number.isSafeInteger(m.bytes) &&
+          m.bytes > 0 &&
+          m.bytes < 50 * 1024 * 1024
+        )
+      })
+    )
+      packs = next
+  } catch {
+    // A site with local assets must be able to boot without internet.
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const cache = new Map()
 const host = document.createElement('div')
 host.id = 'launch'
@@ -36,15 +84,15 @@ function unpack(buffer) {
   return pack
 }
 
-async function download(meta, local, report) {
+async function download(meta, base, report) {
   const abort = new AbortController()
   let timer
   const watch = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => abort.abort(), local ? 15000 : 6500)
+    timer = setTimeout(() => abort.abort(), base === './assets/' ? 15000 : 6500)
   }
   try {
-    const url = (local ? './assets/' : packs.endpoint) + meta.name
+    const url = base + meta.name
     const options = { signal: abort.signal, credentials: 'omit' }
     // On non-secure origins without Web Crypto, ask fetch to enforce SRI.
     if (!crypto.subtle) {
@@ -64,7 +112,7 @@ async function download(meta, local, report) {
       if (offset + value.length > buffer.length) throw Error('Oversize archive')
       buffer.set(value, offset)
       offset += value.length
-      report(offset, local)
+      report(offset)
     }
     if (offset !== meta.bytes) throw Error('Incomplete archive')
     if (crypto.subtle) {
@@ -82,39 +130,76 @@ function moduleUrl(bytes) {
   return URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }))
 }
 
-async function prepare(style, progress) {
+let meter
+let watching = []
+function report() {
+  const size = watching.reduce((n, k) => n + packs[k].bytes, 0)
+  const loaded = watching.reduce((n, k) => n + (transferred[k] || 0), 0)
+  meter.update(loaded, size, localFallback, loaded === size)
+  if (direct && loaded < size) meter.status('正在从 GitHub 加载')
+}
+
+function fetchPack(key) {
+  if (cache.has(key)) return Promise.resolve()
+  if (inflight.has(key)) return inflight.get(key)
+  const meta = packs[key]
+  const sources = [embedded.endpoint]
+  // A new remote version has no matching local files in an older deployment.
+  if (
+    packs === embedded &&
+    location.protocol !== 'file:' &&
+    !document.documentElement.hasAttribute('data-cdn-only')
+  )
+    sources.push('./assets/')
+  sources.push(raw)
+  const promise = (async () => {
+    for (const base of sources) {
+      if (base === './assets/') localFallback = true
+      if (base === raw) direct = true
+      const track = (n) => {
+        transferred[key] = n
+        report()
+      }
+      track(0)
+      try {
+        const pack = await download(meta, base, track)
+        cache.set(key, pack)
+        return
+      } catch (error) {
+        if (base === raw) throw error
+      }
+    }
+  })().finally(() => inflight.delete(key))
+  inflight.set(key, promise)
+  return promise
+}
+
+async function prepare(style) {
   if (!__RELEASE__) {
     const game = style === 'iso' ? await import('./iso-entry') : await import('./three-entry')
-    progress.ready()
+    meter.ready()
     return game
   }
-  const needed = ['common', style].filter((key) => !cache.has(key))
-  const total = needed.reduce((n, key) => n + packs[key].bytes, 0)
-  const received = { common: 0, [style]: 0 }
-  let fallback = false
-  const report = (key, n, local) => {
-    received[key] = n
-    fallback ||= local
-    const loaded = received.common + received[style]
-    progress.update(loaded, total, fallback, loaded === total)
-  }
-  if (total) progress.update(0, total)
-  // Settle both requests before offering retry so any successful pack can be reused.
-  const jobs = await Promise.allSettled(
-    needed.map(async (key) => {
-      const onBytes = (n, local) => report(key, n, local)
-      let result
-      try {
-        result = await download(packs[key], false, onBytes)
-      } catch {
-        onBytes(0, true)
-        result = await download(packs[key], true, onBytes)
+  await checked
+  watching = shutdown ? [style] : ['common', style]
+  report()
+  const jobs = await Promise.allSettled(watching.map(fetchPack))
+  const failure = jobs.find((j) => j.status === 'rejected')
+  if (failure) {
+    // If publishing is incomplete, start a coherent bundled release. Never
+    // combine a new runtime with old style code or replace an active game.
+    if (!shutdown && packs !== embedded) {
+      for (const pack of cache.values()) {
+        for (const url of Object.values(pack.assets)) URL.revokeObjectURL(url)
+        if (pack.entry) URL.revokeObjectURL(pack.entry)
       }
-      cache.set(key, result)
-    }),
-  )
-  const failed = jobs.find((job) => job.status === 'rejected')
-  if (failed) throw failed.reason
+      packs = embedded
+      cache.clear()
+      for (const k of groups) transferred[k] = 0
+      return prepare(style)
+    }
+    throw failure.reason
+  }
   const selected = cache.get(style)
   const common = cache.get('common')
   window.__xmasAssets = { ...common.assets, ...selected.assets }
@@ -126,31 +211,65 @@ async function prepare(style, progress) {
     delete selected.code
   }
   const game = await import(/* @vite-ignore */ selected.entry)
-  if (total) progress.update(total, total, fallback)
-  else progress.ready()
+  meter.ready()
   return { mount: game.mount, css: common.css }
 }
 
-function pick() {
+let checked
+function pick(saved) {
   document.body.append(host)
-  showPicker(host, images, request)
+  let auto
+  meter = showPicker(
+    host,
+    images,
+    (style) => {
+      clearTimeout(auto)
+      request(style)
+    },
+    saved,
+  )
+  // Start the shared download immediately. Only the chosen style incurs a
+  // second download. A returning player may override their saved selection.
+  if (__RELEASE__) {
+    meter.status('正在检查更新')
+    checked ??= checkRelease()
+    checked.then(async () => {
+      if (busy || shutdown) return
+      watching = ['common']
+      try {
+        await fetchPack('common')
+        if (!busy && !shutdown) meter.ready('公共资源已就绪，选择风格进入')
+      } catch {
+        if (!busy && !shutdown) meter.status('公共资源未就绪，选择风格重试')
+      }
+    })
+  } else meter.ready('资源已就绪')
+  if (saved) auto = setTimeout(() => request(saved), 950)
 }
 
 async function request(style) {
   if (busy) return
   busy = true
   root.inert = true
-  document.body.append(host)
-  const progress = showProgress(host, images, style)
+  if (shutdown) {
+    document.body.append(host)
+    direct = localFallback = false
+    meter = showProgress(host, images, style)
+  } else {
+    for (const button of host.querySelectorAll('.launch-card')) {
+      button.disabled = true
+      button.classList.toggle('selected', button.dataset.style === style)
+    }
+  }
   try {
     while (true) {
       let game
       try {
-        game = await prepare(style, progress)
+        game = await prepare(style)
       } catch (error) {
         console.warn('资源包加载失败', error)
         const retry = await new Promise((resolve) =>
-          progress.error(
+          meter.error(
             () => resolve(true),
             () => resolve(false),
             !!shutdown,
@@ -186,8 +305,7 @@ try {
 } catch {
   /* storage disabled */
 }
-if (Object.hasOwn(images, saved)) request(saved)
-else pick()
+pick(Object.hasOwn(images, saved) ? saved : null)
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {

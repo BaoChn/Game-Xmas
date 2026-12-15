@@ -1,6 +1,6 @@
 import { clamp } from './data.js'
 
-export const initialBag = { gift: 0, stocking: 0, fish: 3, best: 0, fed: 0 }
+export const initialBag = { gift: 0, stocking: 0, fish: 3, best: 0, fed: 0, coins: 0, owned: 0 }
 export const supplies = { gift: '圣诞礼盒', stocking: '圣诞袜', fish: '小鱼饼' }
 const lanes = [-1, 0, 1]
 const different = (lane) => (lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0)
@@ -139,6 +139,8 @@ export class FlightRun {
       game.audio.play('gift')
       if (this.rings === 3) {
         this.phase = 'won'
+        this.prize = this.stars === 3 ? 12 : 8
+        game.changeBag({ coins: this.prize })
         game.ui({ reward: 2 })
         game.audio.play('success')
       }
@@ -332,11 +334,11 @@ export class CatVisit {
       const p = this.point(this.shot.t)
       this.look = clamp((p.x - mouth.x) * 2, -1, 1)
       if (this.hits(p)) {
-        this.game.changeBag({ fish: -1, fed: 1 })
+        this.game.changeBag({ fish: -1, fed: 1, coins: 1 })
         this.game.audio.play('meow')
         this.eat = 1
         this.shot = null
-        this.say('接住啦！')
+        this.say('接住啦！星币 +1')
         break
       }
       if (p.y > 1.05 || p.x > 1.05) {

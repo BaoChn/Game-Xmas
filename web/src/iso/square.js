@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeSleigh } from '../sleigh'
 import { makeSnowman } from '../snowman'
 import { makeLittleSnow } from '../littleSnow'
+import { makeTreeMagic } from './treeMagic'
 
 const { PI, sin, cos } = Math
 const tau = 2 * PI
@@ -132,7 +133,7 @@ function garlandGlow(parent, points, tree = false) {
   parent.add(mesh)
   return (game) => {
     uniforms.time.value = game.t
-    uniforms.magic.value = tree ? Math.min(1, game.magic || 0) : 0
+    uniforms.magic.value = tree ? treePulse(game) : 0
   }
 }
 
@@ -323,6 +324,11 @@ function topper(parent, b, lights) {
   return star
 }
 
+function treePulse(game) {
+  const show = game.treeFx === 'particles' || game.treeFx === 'snowflakes'
+  return Math.min(1, game.magic || 0) * (show ? 0.25 : 1)
+}
+
 function centerpiece(scene) {
   const pine = group(scene, 'pine', 0, 0, 0)
   const b = batch(),
@@ -401,9 +407,11 @@ function centerpiece(scene) {
   b.finish(pine)
   const garland = bulbs.finish(pine, true)
   const glow = garlandGlow(pine, lights, true)
+  const animate = makeTreeMagic(pine)
   return (game) => {
     glow(game)
-    const magic = Math.min(1, game.magic || 0)
+    animate(game)
+    const magic = treePulse(game)
     star.scale.setScalar(1 + (0.017 + 0.076 * magic) * sin(game.t * (2 + magic * 3)))
     garland.material.color.setScalar(1 + magic * (1 + 0.6 * cos(game.t * 5)))
   }

@@ -21,6 +21,7 @@ async function exercise(page, url) {
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
   })
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort())
   await page.route('https://v4.gh-proxy.org/**', (route) => route.abort())
 
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
@@ -57,7 +58,6 @@ async function exercise(page, url) {
   async function deliver() {
     const before = await giftCount()
     await visit('雪松邮局')
-    await click('进入邮局')
     await scene('post')
     await visit('邮局柜台')
     await click('接下信件')
@@ -65,7 +65,6 @@ async function exercise(page, url) {
     await scene('snow')
     // The trip from the desk back to the town and onward to the bakery
     // must not require a second click on the destination.
-    await click('进入面包房')
     await scene('bakery')
     await visit('圣诞商店')
     await click('交付信件')
@@ -86,8 +85,8 @@ async function exercise(page, url) {
     if (first) {
       assert.equal(await button('兑换小鱼饼').isDisabled(), true)
       await click('兑换圣诞礼盒')
-      assert.deepEqual(await saved('bag'), { ...bag, gift: bag.gift + 1, fish: bag.fish - 2 })
-      assert.equal(await button('兑换圣诞礼盒').isDisabled(), true)
+      assert.deepEqual(await saved('bag'), { ...bag, gift: bag.gift + 1, coins: bag.coins - 2 })
+      assert.equal(await button('兑换圣诞礼盒').isDisabled(), false)
     }
     await close('圣诞商店')
 
@@ -117,8 +116,25 @@ async function exercise(page, url) {
       if (b.textContent === '出炉') b.click()
     })
     await button('再烤一盘', oven).waitFor()
-    assert.deepEqual(await saved('bag'), { ...bag, gift: bag.gift + 1 })
+    assert.deepEqual(await saved('bag'), { ...bag, gift: bag.gift + 1, coins: bag.coins + 2 })
     await close('烤姜饼')
+    await visit('圣诞商店')
+    await page.getByRole('button', { name: /服饰商店/ }).click()
+    const outfits = dialog('服饰商店')
+    await outfits.waitFor()
+    const purse = await saved('bag')
+    if (first) {
+      assert.equal(purse.coins, 10)
+      await click('购买并穿戴 · 10', outfits)
+      assert.equal((await saved('bag')).coins, 0)
+      assert.equal((await saved('bag')).owned, 64)
+      assert.equal((await saved('avatar')).outfit, 6)
+    } else {
+      await click('换上这套', outfits)
+      assert.deepEqual(await saved('bag'), purse)
+    }
+    await button('已穿戴', outfits).waitFor()
+    await close('服饰商店')
     console.log('Shop exchange, daily candy and baking OK')
   }
 
@@ -160,16 +176,19 @@ async function exercise(page, url) {
     await click('冬日礼服', dialog('圣诞背包'))
     assert.equal((await saved('avatar')).outfit, 4)
     await close('圣诞背包')
-    await visit('开启舞会')
-    await click('一起跳舞')
-    await page.locator('.toast').filter({ hasText: '舞会开始' }).waitFor()
-    await visit('开启舞会')
-    await click('结束舞会')
-    await page.locator('.toast').filter({ hasText: '舞会结束' }).waitFor()
+    const coins = (await saved('bag')).coins
+    await visit('观看演出')
+    await click('结束观看')
+    assert.equal((await saved('bag')).coins, coins)
+    if (!(await saved('curtain'))) {
+      await visit('观看演出')
+      await button('结束观看').waitFor()
+      await button('结束观看').waitFor({ state: 'hidden' })
+      assert.equal((await saved('bag')).coins, coins + 6)
+    }
     await visit('演奏风琴')
-    await click('开始演奏')
     await page.locator('.toast').filter({ hasText: '正在演奏' }).waitFor()
-    console.log('Dressing room, dance floor and organ OK')
+    console.log('Dressing room, stage show and organ OK')
   }
 
   await page.goto(url)

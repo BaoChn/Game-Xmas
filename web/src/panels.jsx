@@ -1,5 +1,5 @@
 import { Wardrobe } from './iso/Wardrobe'
-import { Shirt, Mail } from 'lucide-react'
+import { Coins, Shirt, Mail } from 'lucide-react'
 import { art, previews } from './art'
 import React, { useState, useRef } from 'react'
 import {
@@ -136,10 +136,10 @@ const chapters = [
     img: 'snow',
     caption: '初雪降临，循着灯火来敲门吧。',
     tips: [
-      ['在夜空作画', '点夜空放烟花，点路灯开关灯光。点小屋的门，主角会走近敲门。'],
+      ['在夜空作画', '点夜空放烟花，点路灯开关灯光。走到广场圣诞树前，轮流点亮星尘、雪花和彩灯。'],
       [
         '当一回圣诞老人',
-        '点雪橇或按 F。左右滑动或按 A、D 换道，上滑或按空格躲冰晶。穿过三个金环，满血攒够 500 分拿三星。',
+        '按 F 送礼，滑动换道、上滑跳跃。按 T 驾驶列车，滑动转向，每接一人加一节车厢，接满 20 人得 20 星币。',
       ],
       ['给阿松找个伴', '点雪人或按 N 聊天。滚圆三个雪球，依次拖进光圈。给小雪选好装扮，带她回庭院吧。'],
     ],
@@ -170,11 +170,11 @@ const chapters = [
   {
     title: '沿街拜访',
     img: 'bakery',
-    caption: '循着肉桂香，走进姜饼面包房。',
+    caption: '循着肉桂香，走进姜饼商店。',
     tips: [
-      ['姜饼面包房 · 4', '到柜台用鱼饼和圣诞袜换礼物。在烤箱边看准金色区域出炉，再去糖果罐领取每日惊喜。'],
-      ['雪松邮局 · 5', '帮邮差把金星邀请信送到面包房柜台，也可以制作自己的明信片，盖上纪念邮戳。'],
-      ['蓝拱礼堂 · 6', '换上喜欢的礼服，演奏风琴。走进舞池，邀请居民一起跳舞。'],
+      ['姜饼商店 · 4', '到柜台用星币买新衣。在金色区域让姜饼出炉，别忘了领糖果罐里的每日礼物。'],
+      ['雪松邮局 · 5', '帮邮差把金星邀请信送到姜饼商店柜台，也可以制作自己的明信片，盖上纪念邮戳。'],
+      ['星光大剧场 · 6', '轻触舞台观看《星雪之夜》，每天首次看完可获 6 星币。台侧可以演奏风琴、换装。'],
     ],
   },
   {
@@ -257,6 +257,15 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
         <Collection collected={collected} close={close} />
       ) : (
         <>
+          <button
+            className="coin-purse"
+            onClick={() => game.ui({ popup: 'outfits' })}
+            aria-label="前往服饰商店"
+          >
+            <Coins size={19} /> 星币 <b>{bag.coins}</b>
+            <span>服饰商店</span>
+            <ChevronRight size={16} />
+          </button>
           <div className="stock-list">
             {Object.entries(supplies).map(([id, name]) => (
               <div key={id} className="stock-row">
@@ -283,7 +292,7 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
                       {
                         gift: '每盒有 2 块小鱼饼',
                         stocking: '3 只换 5 块小鱼饼',
-                        fish: flying ? '结束飞行后可喂猫' : '喂小猫，摸摸它也能获得',
+                        fish: flying ? '结束本局后可喂猫' : '喂小猫，摸摸它也能获得',
                       }[id]
                     }
                   </small>
@@ -311,11 +320,11 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
               }}
             >
               <Mail size={18} />
-              金星邀请信 · 送往姜饼面包房
+              金星邀请信 · 送往姜饼商店
               <ChevronRight size={16} />
             </button>
           ) : (
-            <p className="privacy">驾驶雪橇收集物品，也能在壁炉旁拾取礼盒。</p>
+            <p className="privacy">收集纪念品、接送乘客、投喂小猫都能赚星币。</p>
           )}
         </>
       )}

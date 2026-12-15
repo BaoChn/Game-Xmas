@@ -347,3 +347,84 @@
     animation: none;
   }
 }
+.coin-purse,
+.tailor-options > b,
+.coin-purse span,
+.tailor-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.coin-purse {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 11px;
+  background: linear-gradient(#24635a, #174133);
+  border: 1px solid #dfad53;
+  box-shadow: inset 0 1px #ffffff30;
+  color: #ffeac1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.coin-purse b {
+  color: #ffdb7a;
+  font-size: 18px;
+}
+.coin-purse span {
+  margin-left: auto;
+}
+.tailor {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.tailor-options {
+  display: grid;
+  gap: 8px;
+}
+.tailor-options > b {
+  justify-content: center;
+  color: #934020;
+}
+.tailor-options button {
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  box-shadow: inset 0 0 0 1px #ac704855;
+  background: #ffc9742b;
+  border-radius: 12px;
+  color: #693416;
+  padding: 5px;
+}
+.tailor-options button[aria-pressed='true'] {
+  background: #9a291c;
+  color: #fff6dd;
+  box-shadow: inset 0 0 0 2px #ce853e;
+}
+.tailor-options button[aria-pressed='true'] small {
+  color: #ffdd9c;
+}
+.tailor-actions {
+  width: 100%;
+  justify-content: space-between;
+}
+.tailor-actions button {
+  padding: 10px 16px;
+}
+.tailor-actions .primary:disabled {
+  filter: saturate(0.35);
+  opacity: 0.8;
+}
+@media (max-width: 480px) {
+  .tailor {
+    gap: 9px;
+  }
+  .tailor-actions button {
+    padding: 10px;
+  }
+  .coin-purse {
+    font-size: 14px;
+    padding: 7px 11px;
+  }
+}

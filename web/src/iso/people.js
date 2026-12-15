@@ -4,7 +4,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 export const wardrobe = {
   gender: ['男', '女'],
   hair: ['雪白卷发', '栗色短发', '乌黑齐刘海', '金色侧分'],
-  outfit: ['圣诞老人', '森林精灵', '小镇邮差', '面包师', '冬日礼服', '滑雪夹克'],
+  outfit: [
+    '圣诞老人',
+    '森林精灵',
+    '小镇邮差',
+    '面包师',
+    '冬日礼服',
+    '滑雪夹克',
+    '星夜礼帽',
+    '极光车长',
+    '冰晶王冠',
+  ],
 }
 
 const { PI, cos, sin, abs, min, max } = Math
@@ -27,6 +37,9 @@ const suits = [
   [0xb34d2a, cream, 0xe69468, 0x514064, chocolate],
   [0x932978, 0xf19dca, 0xffda95, 0x492665, boot],
   [0x24b4cf, 0x174687, 0xff9426, 0x203070, 0x174687],
+  [0x523580, 0x2c1b4d, cream, 0x361c47, 0x271c38],
+  [0x12745d, 0x152a3c, cream, 0x163240, 0x3d2632],
+  [0x52acff, 0xedfdff, 0x8cc1ff, 0xcbf5ff, 0x4e68c7],
 ]
 
 function pivot(parent, x = 0, y = 0, z = 0) {
@@ -373,7 +386,97 @@ function hairStyle(m, hair, dark, female, outfit) {
   }
 }
 
+// A closed, faceted stone. A second alternating radius turns it into a star.
+function gem(m, color, x, y, z, w, h, points = 4, inner = 1, turn = 0) {
+  const p = [0, 0, w * 0.48, 0, 0, -w * 0.42],
+    index = []
+  for (let i = 0; i < points; i++) {
+    const a = (i * 2 * PI) / points,
+      r = i % 2 ? inner : 1
+    p.push(w * r * sin(a), h * r * cos(a), 0)
+    const j = 2 + i,
+      k = 2 + ((i + 1) % points)
+    index.push(0, k, j, 1, j, k)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  m.add(color, g.rotateZ(turn).translate(x, y, z))
+}
+
+function limitedCap(m, id, base) {
+  if (id === 6) {
+    // Flaring opera hat, rolled brim and a star on the velvet band.
+    m.ring(0x231940, 0.265, 0.492, 0.091, 0.96)
+    m.shape(base, [
+      [0.253, 0.37],
+      [0.315, 0.333],
+      [0.489, 0.335],
+      [0.587, 0.362],
+      [0.617, 0.38],
+      [0.632, 0.371],
+      [0.633, 0],
+    ])
+    m.ring(0x352250, 0.627, 0.381, 0.047)
+    m.ring(0xce1942, 0.338, 0.371, 0.119)
+    m.ring(gold, 0.395, 0.365, 0.019)
+    gem(m, gold, 0.154, 0.36, 0.345, 0.097, 0.098, 10, 0.5, -0.16)
+  } else if (id === 7) {
+    // The high crown and curved peak are separate from the winged badge.
+    m.shape(base, [
+      [0.226, 0.373],
+      [0.314, 0.413],
+      [0.4, 0.487],
+      [0.449, 0.499],
+      [0.485, 0.454],
+      [0.502, 0.301],
+      [0.51, 0],
+    ])
+    m.ring(0x152a3c, 0.273, 0.424, 0.107)
+    m.ring(gold, 0.327, 0.437, 0.024)
+    m.ring(gold, 0.442, 0.506, 0.024)
+    m.oval(0x132837, 0, 0.218, 0.321, 0.338, 0.038, 0.207)
+    m.oval(gold, 0, 0.396, 0.486, 0.063, 0.064, 0.023)
+    for (const s of sides) {
+      m.oval(gold, 0.334 * s, 0.273, 0.261, 0.035)
+      m.tuft(
+        gold,
+        [
+          [0.05 * s, 0.389, 0.488],
+          [0.119 * s, 0.394, 0.463],
+          [0.191 * s, 0.426, 0.439],
+        ],
+        0.024,
+        0.018,
+      )
+    }
+  } else {
+    // A star of seven crystals on a silver circlet, visible from above too.
+    m.ring(0x6a84dd, 0.261, 0.417, 0.095)
+    m.ring(0xedfcff, 0.223, 0.417, 0.028)
+    for (let i = 0; i < 7; i++) {
+      const a = (i * PI * 2) / 7,
+        x = 0.364 * sin(a),
+        z = 0.364 * cos(a)
+      const crystal = new T.OctahedronGeometry(1)
+      crystal.setIndex(Array.from({ length: crystal.attributes.position.count }, (_, j) => j))
+      m.add(
+        i % 2 ? 0xa9edff : 0x53c1ff,
+        crystal
+          .scale(0.124, i === 0 ? 0.244 : 0.174, 0.073)
+          .rotateX(0.248)
+          .translate(0, i === 0 ? 0.422 : 0.389, 0.372)
+          .rotateY(a),
+      )
+      m.oval(0xeafcff, x, 0.302, z, 0.061)
+    }
+    gem(m, 0x3550c1, 0, 0.321, 0.426, 0.061, 0.099)
+  }
+}
+
 function cap(m, id, base) {
+  if (id >= 6) return limitedCap(m, id, base)
   if (id === 0 || id === 1) {
     const santa = id === 0
     // Offset the rings of the soft cap so it folds towards the shoulder.
@@ -594,10 +697,96 @@ function face(head, mat, { hair, gender, outfit }) {
   return eyes
 }
 
+function limitedJacket(m, id, w, waist) {
+  if (id === 6) {
+    m.shape(0xbd194c, [
+      [-0.096, 0, 0, -0.36],
+      [-0.082, 0.298, 0.099, -0.326],
+      [0.004, 0.384, 0.167, -0.267],
+      [0.215, 0.354, 0.176, -0.184],
+      [0.395, 0.318, 0.172, -0.129],
+      [0.471, 0.21, 0.135, -0.071],
+      [0.484, 0],
+    ])
+    m.ring(0x2d1a43, 0.021, w + 0.009, 0.056, 0.882)
+    m.ring(0xce1942, 0.157, waist + 0.016, 0.058, 0.86)
+    m.oval(cream, 0, 0.352, 0.213, 0.105, 0.16, 0.038)
+    for (const s of sides) {
+      m.tuft(
+        0x25173d,
+        [
+          [0.188 * s, 0.454, 0.136],
+          [0.121 * s, 0.33, 0.219],
+          [0.019 * s, 0.193, 0.26],
+        ],
+        0.065,
+        0.036,
+      )
+      m.oval(0xe92047, 0.084 * s, 0.388, 0.262, 0.086, 0.064, 0.041, s * 0.29)
+    }
+    m.oval(gold, 0, 0.387, 0.294, 0.041)
+    gem(m, gold, 0, 0.155, 0.273, 0.061, 0.062, 10, 0.52)
+  } else if (id === 7) {
+    m.ring(0x182737, 0.028, w + 0.008, 0.048, 0.88)
+    m.cord(gold, 0.01, [
+      [0.064, 0.173, 0.255],
+      [0.149, 0.119, 0.222],
+      [0.222, 0.11, 0.182],
+      [0.276, 0.17, 0.093],
+    ])
+    for (const s of sides) {
+      m.tuft(
+        0x123d40,
+        [
+          [0.212 * s, 0.469, 0.14],
+          [0.126 * s, 0.372, 0.216],
+          [0.014 * s, 0.264, 0.251],
+        ],
+        0.064,
+        0.044,
+      )
+      for (const y of [0.173, 0.28]) m.oval(gold, 0.076 * s, y, 0.249, 0.027)
+    }
+    gem(m, 0xcf1e37, 0, 0.395, 0.25, 0.046, 0.087)
+    m.oval(gold, 0.213, 0.159, 0.177, 0.055, 0.055, 0.036)
+    m.oval(cream, 0.216, 0.159, 0.196, 0.042, 0.042, 0.023)
+    m.cord(boot, 0.006, [
+      [0.216, 0.185, 0.217],
+      [0.216, 0.159, 0.22],
+      [0.237, 0.149, 0.216],
+    ])
+  } else {
+    m.ring(0xe9fcff, 0.012, w + 0.026, 0.084, 0.89)
+    m.ring(0x6777cb, 0.174, waist + 0.015, 0.066, 0.89)
+    m.shape(0x9cdfff, [
+      [0.2, 0.245, 0.14],
+      [0.262, 0.381, 0.25],
+      [0.341, 0.356, 0.25],
+      [0.422, 0.319, 0.238],
+      [0.473, 0.304, 0.236],
+      [0.505, 0],
+    ])
+    for (const s of sides)
+      m.tuft(
+        0xf3fdff,
+        [
+          [s * 0.33, 0.354, 0.026],
+          [s * 0.241, 0.411, 0.163],
+          [s * 0.127, 0.382, 0.24],
+          [0, 0.312, 0.269],
+        ],
+        0.07,
+        0.061,
+      )
+    gem(m, 0x3874ec, 0, 0.326, 0.276, 0.068, 0.104)
+    gem(m, 0xc7faff, 0, 0.341, 0.305, 0.029, 0.041)
+  }
+}
+
 function jacket(torso, mat, id, female) {
   const [coat, cuff] = suits[id]
   const m = mold(torso, mat)
-  const skirt = female && id !== 5
+  const skirt = id === 8 || (female && id !== 5)
   const w = skirt ? 0.333 : 0.302
   const waist = skirt ? 0.289 : 0.284
   // The waist narrows at the belt, then swells over the shoulders.
@@ -742,6 +931,8 @@ function jacket(torso, mat, id, female) {
     for (const s of sides) m.oval(cuff, s * 0.071, 0.401, 0.217, 0.091, 0.072, 0.047, s * 0.25)
     m.oval(gold, 0, 0.394, 0.255, 0.038)
     m.oval(gold, 0, 0.274, 0.251, 0.028)
+  } else if (id >= 6) {
+    limitedJacket(m, id, w, waist)
   } else {
     for (let i = 0; i < 3; i++) m.ring(coat, 0.093 + i * 0.126, 0.322 - i * 0.012, 0.144, 0.884)
     m.ring(cuff, 0.029, w + 0.011, 0.055, 0.88)
@@ -809,6 +1000,7 @@ function limbs(torso, mat, id, s) {
     a.oval(glove, -s * 0.032, -0.432, 0.057 + i * 0.046, 0.057, 0.038, 0.038, s * 0.09)
   a.ring(cuff, -0.266, 0.12, 0.095, 1, 0, 0.026)
   a.ring(id === 3 ? 0xedc89c : cuff, -0.306, 0.113, 0.026, 1, 0, 0.032)
+  if (id === 6 || id === 7) a.ring(gold, -0.234, 0.121, 0.021, 1, 0, 0.023)
   a.finish()
   const leg = pivot(torso, s * 0.135, 0)
   const shin = pivot(torso, s * 0.135, 0)
@@ -835,7 +1027,7 @@ function limbs(torso, mat, id, s) {
   f.ring(0x271828, 0.025, 0.124, 0.05, 1.51, 0, 0.057)
   f.ring(0x764332, 0.051, 0.125, 0.019, 1.478, 0, 0.056)
   f.ring(id === 0 ? 0x67384a : cuff, 0.219, 0.117, 0.056)
-  if (id === 0 || id === 2) {
+  if (id === 0 || id === 2 || id === 7) {
     f.oval(0xbc7931, s * 0.114, 0.216, 0.016, 0.009, 0.02, 0.026)
   }
   f.finish()

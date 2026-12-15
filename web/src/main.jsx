@@ -1,3 +1,4 @@
+import { TrainHUD } from './TrainHUD'
 import { WalkMarks, WalkHUD, Conversation } from './iso/WalkHUD'
 import { art, previews, applyArt } from './art'
 import { ShopPanel } from './iso/ShopPanel'
@@ -197,8 +198,13 @@ function App({ style, request, View }) {
       const list = [...collected, reward]
       setCollected(list)
       save('collection', list)
+      const coins = list.length === 8 ? 11 : 3
+      g.current.changeBag({ coins })
       sound(list.length === 8 ? 'success' : 'star')
-      notice(list.length === 8 ? '八件纪念品已集齐，圣诞快乐！' : '获得纪念品 · ' + items[reward], reward)
+      notice(
+        (list.length === 8 ? '集齐八件纪念品！' : '获得纪念品 · ' + items[reward]) + '　星币 +' + coins,
+        reward,
+      )
     } else if (message) notice(message)
   }
   function open(id) {
@@ -254,6 +260,7 @@ function App({ style, request, View }) {
   function back() {
     if (popup) open(null)
     else if (menu) setMenu(false)
+    else if (state.watching) g.current.tour.stopShow()
     else if (chat) g.current.closeChat()
     else if (prompt || state.destination) g.current.tour.close()
     else if (mode) g.current.leaveMode()
@@ -290,6 +297,7 @@ function App({ style, request, View }) {
       }
       return
     }
+    if (state.watching) return
     if (menu && !/^Digit[1-6]$/.test(k)) return
     if (
       (k === 'Space' || k === 'Enter') &&
@@ -329,6 +337,13 @@ function App({ style, request, View }) {
       }[k]
       if (action) {
         e.preventDefault()
+        if (mini === 'train') {
+          if (!e.repeat)
+            game.mini.command(
+              action === 'throw' ? (game.mini.phase === 'running' ? 'pause' : 'start') : action,
+            )
+          return
+        }
         if (e.repeat && (flight || action === 'throw' || action === 'pause')) return
         if (flight)
           game.mini.command(
@@ -369,6 +384,9 @@ function App({ style, request, View }) {
         break
       case 'KeyN':
         if (!mode && scene === 'snow') game.tour.travel('man')
+        break
+      case 'KeyT':
+        if (!mode && scene === 'snow') game.tour.travel('train')
         break
       case 'KeyF':
         if (!mode && scene === 'snow') game.tour.travel('sleigh')
@@ -476,7 +494,7 @@ function App({ style, request, View }) {
               <ChevronDown strokeWidth={4} size={17} />
             </div>
           )}
-          {config.hints && <SceneMarks g={g} state={state} />}
+          {config.hints && !state.watching && <SceneMarks g={g} state={state} />}
           <div className="cursor" hidden />
         </div>
       </div>
@@ -506,7 +524,13 @@ function App({ style, request, View }) {
       {mini ? (
         <button className="back wood exit-game" onClick={back}>
           <ArrowLeft size={17} />
-          {mini === 'cat' ? '返回客厅' : mini === 'snowman' ? '返回庭院' : '退出飞行'}
+          {mini === 'cat'
+            ? '返回客厅'
+            : mini === 'snowman'
+              ? '返回庭院'
+              : mini === 'train'
+                ? '退出列车'
+                : '退出飞行'}
         </button>
       ) : (
         <PlaceMenu
@@ -537,10 +561,16 @@ function App({ style, request, View }) {
             </button>
           )
         ))}
-      {prompt ? (
+      {state.watching ? (
+        <button className="curtain-call wood" onClick={() => g.current.tour.stopShow()} aria-label="结束观看">
+          星雪之夜　·　结束观看 <X size={16} />
+        </button>
+      ) : prompt ? (
         <Conversation game={g.current} prompt={prompt} />
       ) : chat ? (
         <SnowChat key={chat} game={g.current} />
+      ) : mini === 'train' ? (
+        <TrainHUD game={g.current} state={state} />
       ) : mini === 'snowman' ? (
         <SnowHUD game={g.current} />
       ) : mini ? (
@@ -600,7 +630,7 @@ function App({ style, request, View }) {
           {toast.message}
         </output>
       )}
-      {['counter', 'oven', 'sweets', 'mailbox', 'stamps'].includes(popup) ? (
+      {['counter', 'oven', 'sweets', 'mailbox', 'stamps', 'outfits'].includes(popup) ? (
         <ShopPanel type={popup} game={g.current} close={() => open(null)} />
       ) : (
         popup && (
@@ -615,7 +645,7 @@ function App({ style, request, View }) {
             turn={turn}
             collected={collected}
             bag={bag}
-            flying={mini === 'flight' && !['won', 'lost'].includes(g.current.mini?.phase)}
+            flying={['flight', 'train'].includes(mini) && !['won', 'lost'].includes(g.current.mini?.phase)}
             useItem={useItem}
             photo={photo}
             choose={choose}

@@ -111,7 +111,7 @@ function FlightResult({ game, run }) {
           <Trophy /> 最高 {game.bag.best} 分
         </p>
         <div className="earned-loot">
-          <small>已入背包</small>
+          <small>{run.prize ? '星币 +' + run.prize : '已入背包'}</small>
           <Loot stock={stock} />
         </div>
         <div className="summary-actions">

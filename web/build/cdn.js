@@ -98,17 +98,23 @@ await mkdir(resolve(dist, 'assets'), { recursive: true })
 // Only replace generated artifacts. Keep unrelated files in the repository.
 const generated = /^(common|iso|three)-[a-zA-Z]{12}\.toml$/
 const stale = (await readdir(out)).filter((file) => generated.test(file))
-const manifest = { endpoint }
+const manifest = { format: 1, revision: Date.now() }
 for (const [key, files] of Object.entries(groups)) manifest[key] = await pack(key, files)
+await writeFile(resolve(out, 'release.json'), JSON.stringify(manifest, null, 2) + '\n')
 await build({
   ...shared,
   plugins: [react(), viteSingleFile()],
-  define: { __RELEASE__: true, __XMAS_PACKS__: JSON.stringify(manifest) },
+  define: { __RELEASE__: true, __XMAS_PACKS__: JSON.stringify({ endpoint, ...manifest }) },
   build: { outDir: dist, emptyOutDir: false, copyPublicDir: false, modulePreload: false },
 })
 const entry = await readFile(resolve(dist, 'index.html'), 'utf8')
 if (!entry.includes(endpoint) || entry.length > 550000)
   throw Error('Unexpected bootstrap size or missing manifest')
+// This standalone page is also downloadable from the repository. It
+// skips local probes when no adjacent assets directory is being deployed.
+const single = entry.replace('<html ', '<html data-cdn-only ')
+if (single === entry) throw Error('Missing HTML root')
+await writeFile(resolve(out, 'index.html'), single)
 for (const file of stale) await unlink(resolve(out, file))
 for (const file of await readdir(resolve(dist, 'assets'))) {
   const old = generated.test(file) && !styles.concat('common').some((group) => manifest[group].name === file)
