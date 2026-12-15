@@ -34,7 +34,7 @@ function figure(c, p, scale, walker, x, y, z, look, motion) {
   c.save()
   c.translate(sx, sy)
   c.scale(1, 0.53)
-  glow(c, 0, 0, radius * 1.46, '#1c102b9c')
+  if (!(motion.seated > 0.25)) glow(c, 0, 0, radius * 1.46, '#1c102b9c')
   c.restore()
   drawAvatar(c, ...p(x, y, z), scale * (motion.performer ? 2.05 : motion.hero ? 1.86 : 1.68), look, motion)
 }
@@ -184,14 +184,14 @@ export function paintDiorama(canvas, tour) {
       )
     }
   }
-  if (w.goal) {
+  if (map.target.visible) {
     const { position, scale } = map.target
     const [x, y] = project(position.x, position.y, position.z)
     const r = 0.44 * scale.x * sy
     c.beginPath()
     c.ellipse(x, y, r, r * Math.SQRT1_2, 0, 0, Math.PI * 2)
     c.lineWidth = Math.max(1.5, 0.088 * sy)
-    c.strokeStyle = '#ffb42a'
+    c.strokeStyle = tour.held && !tour.held.valid ? '#ef3e32' : '#ffb42a'
     c.stroke()
   }
   const actors = map.people.map(({ actor, spot, state }) => ({ actor, look: spot.look, state }))
@@ -213,6 +213,8 @@ export function paintDiorama(canvas, tour) {
     figure(c, project, scale, w, x, y, z, look, {
       ...state,
       performer: map.cast?.some((p) => p.actor === actor),
+      lean:
+        -actor.object.rotation.z * Math.cos(view.heading) - actor.object.rotation.x * Math.sin(view.heading),
       yaw: state.yaw + Math.PI / 4 - view.heading,
     })
   }

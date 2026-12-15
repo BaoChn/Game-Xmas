@@ -1,12 +1,12 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { Check, LockKeyhole, Store, RotateCcw, Rotate3D, ZoomIn, ZoomOut } from 'lucide-react'
-import { owns } from '../market'
+import { owns, mentors } from '../market'
 import { wardrobe, makePerson } from './people'
 import { drawAvatar } from './avatar2d'
 import './wardrobe.css'
 
-const original = { gender: 0, hair: 0, outfit: 0 }
+const original = { gender: 1, hair: 0, outfit: 0 }
 const labels = { gender: '性别', hair: '发型', outfit: '服装' }
 const swatches = {
   hair: ['#fff9ef', '#963c1c', '#302435', '#ffbc4d'],
@@ -196,8 +196,9 @@ export function OutfitMirror({ game, look }) {
 export function Wardrobe({ game }) {
   const [look, change] = useState(() => game.tour.look)
   const [saved, markSaved] = useState(true)
-  const owned = (id) => owns(game.bag,id)
+  const owned = (id) => owns(game.bag, id)
   const trying = !owned(look.outfit)
+  const mentor = mentors[look.outfit]
   function select(next) {
     if (Object.keys(wardrobe).every((key) => look[key] === next[key])) return
     change(next)
@@ -239,7 +240,15 @@ export function Wardrobe({ game }) {
             '仅本次生效'
           )}
         </span>
-        {trying ? (
+        {trying && mentor ? (
+          <button
+            className="outfit-shop"
+            disabled={!!game.mini}
+            onClick={() => game.ui({ findResident: mentor.id })}
+          >
+            去找{mentor.name}
+          </button>
+        ) : trying ? (
           <button
             key="shop"
             className="outfit-shop"
@@ -254,7 +263,7 @@ export function Wardrobe({ game }) {
         ) : (
           <button
             onClick={() => select({ ...original })}
-            disabled={Object.values(look).every((v) => v === 0)}
+            disabled={Object.keys(original).every((key) => look[key] === original[key])}
           >
             <RotateCcw size={14} />
             恢复初始形象

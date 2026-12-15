@@ -1,3 +1,5 @@
+import { separateCrowd } from './crowd'
+import { heldHeight, drop } from './handling'
 import * as T from 'three'
 import { read, save, clamp } from '../data'
 import { makePerson, wardrobe } from './people'
@@ -39,44 +41,44 @@ function citizen(scene, [id, name, from, to, gender, hair, outfit], i) {
     spot,
     actor,
     state,
-    update(game, dt, tour) {
-      const waiting = tour.pending === spot || tour.prompt?.id === id
-      const { walker } = tour.map
-      if (!waiting) elapsed += dt
+    x: from[0],
+    z: from[1],
+    baseX: from[0],
+    baseZ: from[1],
+    advance(game, dt, tour) {
+      this.waiting = tour.pending === spot || tour.prompt?.id === id || game.drag?.action === id
+      if (!this.waiting && !this.pin) elapsed += dt
       const t = elapsed % (duration * 2 + 9)
       const reverse = t >= duration + 4.5
       const u = clamp((reverse ? t - duration - 4.5 : t) / duration, 0, 1)
       const p = u * u * (3 - 2 * u)
       const q = reverse ? 1 - p : p
-      let [x, z] = spot.at
-      const nx = from[0] + (to[0] - from[0]) * q
-      const nz = from[1] + (to[1] - from[1]) * q
-      const d = Math.hypot(nx - x, nz - z)
-      const greet = waiting || Math.hypot(x - walker.x, z - walker.z) < 2
-      const dancing = tour.dancing && !waiting
-      const target = dancing
-        ? elapsed * 2.1 + i
-        : greet
-          ? Math.atan2(walker.x - nx, walker.z - nz)
-          : d > 0.00001
-            ? Math.atan2(nx - x, nz - z)
-            : 0.72
+      this.baseX = this.pin?.[0] ?? from[0] + (to[0] - from[0]) * q
+      this.baseZ = this.pin?.[1] ?? from[1] + (to[1] - from[1]) * q
+    },
+    update(game, dt, tour) {
+      const { walker } = tour.map
+      const hold = tour.held?.person === this ? tour.held : null
+      const { x, z } = hold || this
+      const dx = x - spot.at[0],
+        dz = z - spot.at[1]
+      const d = Math.hypot(dx, dz)
+      const greet = this.waiting || Math.hypot(x - walker.x, z - walker.z) < 2
+      const target = greet ? Math.atan2(walker.x - x, walker.z - z) : d > 0.0001 ? Math.atan2(dx, dz) : 0.72
       state.yaw +=
         Math.atan2(Math.sin(target - state.yaw), Math.cos(target - state.yaw)) * Math.min(1, dt * 6)
-      state.speed = waiting ? 0 : (6 * u * (1 - u) * length) / duration
-      state.stride += d
-      state.wave = greet ? 1 : 0
-      const y = walker.groundAt(nx, nz)
-      if (dancing) {
-        state.wave = 0.8
-        state.stride = elapsed * 3.2
-        state.speed = 2.7
-      }
-      actor.object.position.set(nx, y + (dancing ? 0.15 * Math.abs(Math.sin(game.t * 4.1 + i)) : 0), nz)
-      actor.object.rotation.y = state.yaw
-      shadow.position.set(nx, y + 0.12, nz)
-      actor.update(game.t + i, state)
-      spot.at = [nx, nz]
+      state.speed = hold || !dt ? 0 : Math.min(3.5, d / dt)
+      state.stride += Math.min(d, dt * 3.5)
+      state.lift = heldHeight(this, !!hold, dt)
+      state.t = game.t + i
+      state.wave = hold ? 0 : greet ? 1 : 0
+      const y = walker.groundAt(x, z)
+      actor.object.position.set(x, y + state.lift * 1.12, z)
+      actor.object.rotation.set(0.14 * (this.pushZ || 0), state.yaw, -0.14 * (this.pushX || 0), 'ZXY')
+      shadow.position.set(x, y + 0.12, z)
+      shadow.scale.setScalar(1 - state.lift * 0.37)
+      actor.update(state.t, state)
+      spot.at = [x, z]
     },
   }
 }
@@ -212,13 +214,15 @@ export class Tour {
     this.look = Object.fromEntries(
       Object.entries(wardrobe).map(([k, range]) => [
         k,
-        Number.isInteger(stored[k]) && range[stored[k]] ? stored[k] : 0,
+        Number.isInteger(stored[k]) && range[stored[k]] ? stored[k] : k === 'gender' ? 1 : 0,
       ]),
     )
     if (!owns(game.bag, this.look.outfit)) this.look.outfit = 0
   }
   show(scene) {
     this.close(false)
+    this.sitBlend = 0
+    this.seatPose = null
     this.melody = 0
     this.dancing = false
     this.showTime = this.stageFocus = 0
@@ -270,6 +274,10 @@ export class Tour {
   anchor(spot) {
     const { map, walker } = this
     if (spot.id === 'fire' && this.game.gift) return this.project(-5.82, 0.72, -3.64)
+    if (spot.person && this.held?.person?.spot === spot) {
+      const p = this.held.person.actor.object.position
+      return this.project(p.x, p.y + 1, p.z)
+    }
     if (spot.id === 'cat' && map.pet) {
       const p = map.pet.getWorldPosition(this.vector)
       return this.project(p.x, p.y + 0.63, p.z)
@@ -296,6 +304,10 @@ export class Tour {
       }
       if (id) return id
     }
+    return this.ground()
+  }
+  ground() {
+    const { map } = this
     // Both camera projections emit a world ray. Solve for its intersection
     // with the raised pavement, iterating only while crossing a stair slope.
     const { origin: o, direction: d } = this.ray.ray
@@ -313,8 +325,22 @@ export class Tour {
     const edge = Math.max(Math.abs(gx), Math.abs(gz))
     return edge > (map.room ? 9.4 : 15.4) ? (map.room ? 'sparkle' : 'sky') : [gx, gz]
   }
+  sit(spot) {
+    this.seated = spot
+    this.seatPose = spot.seat
+    this.walker.yaw = this.walker.heading = this.seatPose.yaw
+    this.game.audio.play('tap')
+    this.game.sync()
+  }
+  rise(sync = true) {
+    if (!this.seated) return
+    this.seated = null
+    if (sync) this.game.sync()
+  }
   click(action, x, y) {
-    if (this.dancing) return
+    if (this.dancing || this.held) return
+    if (action === 'dance' && this.seated) return this.startShow()
+    if (this.seated?.id === action || (this.seated && action === 'hero')) return this.rise()
     this.close()
     if (this.game.chat) this.game.closeChat()
     if (action === 'hero') return visit(this, { id: 'hero', name: '我的角色' })
@@ -326,6 +352,7 @@ export class Tour {
     this.travel(action)
   }
   travel(id) {
+    if (this.dancing) this.stopShow()
     const spot = this.spots.find((s) => s.id === id)
     if (!spot) return
     this.close()
@@ -356,15 +383,21 @@ export class Tour {
     return result
   }
   interact() {
+    if (this.held) return
+    if (this.seated) return this.rise()
     if (this.prompt) return choose(this)
     if (this.pending) return
     this.travel(this.nearest().id)
   }
   jump() {
+    if (this.seated) return this.rise()
+    if (this.held) return
     if (this.walker.jump()) this.game.audio.play('jump')
   }
   close(sync = true) {
-    const changed = this.pending || this.prompt
+    const changed = this.pending || this.prompt || this.seated
+    this.rise(false)
+    drop(this, false)
     this.prompt = null
     this.pending = null
     this.map?.walker.stop()
@@ -372,7 +405,7 @@ export class Tour {
     if (sync && changed) this.game.sync()
   }
   startShow() {
-    this.close(false)
+    if (!this.seated) this.close(false)
     this.showTime = 16
     this.melody = 8
     this.lastBeat = -1
@@ -397,8 +430,9 @@ export class Tour {
     const { walker: w, game } = this
     let a = horizontal + this.stick[0],
       b = vertical + this.stick[1]
-    if (this.dancing) a = b = 0
+    if (this.dancing || this.held) a = b = 0
     if (a || b) {
+      this.rise()
       if (this.pending || this.prompt) {
         this.pending = null
         this.prompt = null
@@ -435,11 +469,23 @@ export class Tour {
   draw(dt) {
     const { game, map, walker: w } = this
     this.stageFocus = clamp(this.stageFocus + (this.dancing ? 1 : -1) * dt * 1.4, 0, 1)
-    this.view.update(dt)
+    if (!this.held) this.view.update(dt)
     map.update(game)
     for (const node of map.live) moving(node)
-    const dancing = this.dancing
-    map.hero.object.position.set(w.x, w.y + (dancing ? 0.036 * Math.abs(Math.sin(game.t * 4.1)) : 0), w.z)
+    const dancing = this.dancing && !this.seated
+    const grab = this.held && !this.held.person ? this.held : null
+    const lift = heldHeight(w, !!grab, dt)
+    this.sitBlend = clamp((this.sitBlend || 0) + (this.seated ? 1 : -1) * dt * 3.1, 0, 1)
+    const seated = this.sitBlend ** 2 * (3 - 2 * this.sitBlend)
+    const pos = map.hero.object.position
+    pos.set(w.x, w.y + (dancing ? 0.036 * Math.abs(Math.sin(game.t * 4.1)) : 0), w.z)
+    if (grab) pos.set(grab.x, w.groundAt(grab.x, grab.z), grab.z)
+    else if (seated) {
+      const { x, y, z } = this.seatPose
+      pos.lerp(this.vector.set(x, y - 0.392, z), seated)
+      pos.y += 0.22 * Math.sin(Math.PI * seated)
+    }
+    pos.y += 1.12 * lift
     map.hero.object.rotation.y = w.yaw
     const motion = (map.motion = {
       speed: dancing ? 2.7 : w.speed,
@@ -447,17 +493,25 @@ export class Tour {
       air: w.air,
       vy: w.vy,
       wave: dancing ? 0.84 : this.wave,
+      seated,
+      lift,
+      t: game.t,
     })
     map.hero.update(game.t, motion)
-    map.foot.position.set(w.x, w.groundAt(w.x, w.z) + 0.13, w.z)
+    map.foot.visible = seated < 0.3
+    map.foot.position.set(pos.x, w.groundAt(pos.x, pos.z) + 0.13, pos.z)
     map.foot.scale.setScalar(w.air ? 0.77 : 1)
-    map.target.visible = !!w.goal
-    if (w.goal) {
-      const [x, z] = w.goal
+    map.target.visible = !!(w.goal || this.held)
+    if (map.target.visible) {
+      map.target.material.color.setHex(this.held && !this.held.valid ? 0xef3e32 : 0xffa51c)
+      const [x, z] = this.held ? [this.held.x, this.held.z] : w.goal
       map.target.position.set(x, w.groundAt(x, z) + 0.15, z)
       map.target.scale.setScalar(1 + 0.14 * Math.sin(7 * game.t))
     }
     if (map.cast) for (const performer of map.cast) performer.update(game, this)
+    for (const person of map.people) person.advance(game, dt, this)
+    if (map.people.length)
+      separateCrowd(w, this.held?.person ? map.people.filter((p) => p !== this.held.person) : map.people, dt)
     for (const person of map.people) person.update(game, dt, this)
     const { renderer, canvas, anchors } = game.objects
     const aspect = canvas.width / canvas.height
@@ -493,7 +547,7 @@ export class Tour {
       renderer.shadowMap.enabled = false
     } else paintDiorama(canvas, this)
     for (const spot of this.spots) anchors[spot.id] = this.anchor(spot)
-    anchors.hero = this.project(w.x, w.y + 2.45, w.z)
+    anchors.hero = this.project(pos.x, pos.y + 2.45 - seated * 0.42, pos.z)
   }
   dispose() {
     for (const map of Object.values(this.maps)) {

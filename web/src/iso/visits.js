@@ -1,3 +1,4 @@
+import { meet } from '../market.js'
 import { save } from '../data.js'
 
 // Dialogue actions run only once the character has arrived. The letter is
@@ -12,11 +13,13 @@ const neighbors = {
   skier: ['从空中能看见整个小镇！对准金环飞过去，记得跳过蓝色冰晶。', '去坐雪橇', 'sleigh'],
   violet: ['我把钟塔的发条拧好啦。去试一试，钟声响起的时候要抬头看哦。', '走到钟楼', 'clock'],
   guard: ['今天有 20 位乘客要回家，每接一位就加一节车厢。你愿意当车长吗？', '走到站台', 'train'],
-  junior: ['想穿得和我一样吗？背包里有一套绿色精灵装，还有好多种发型。', '打开衣柜', 'wardrobe'],
+  junior: ['想穿得和我一样吗？去找米娅聊聊天，就能解锁绿色精灵装。', '打开衣柜', 'wardrobe'],
 }
 export function visit(tour, spot) {
   const { name } = spot
   const game = tour.game
+  if (spot.person) meet(game, spot.id === 'clerk' && game.scene === 'bakery' ? 'baker' : spot.id)
+  if (spot.seat) return tour.sit(spot)
   const id = spot.id === 'clerk' ? (game.scene === 'post' ? 'desk' : 'counter') : spot.id
   let story = neighbors[id]
   const parcel = tour.letter

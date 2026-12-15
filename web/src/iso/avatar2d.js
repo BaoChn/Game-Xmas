@@ -27,23 +27,30 @@ const { cos, PI, sin, abs, min, max } = Math
 
 export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   if (height <= 0) return
-  const { gender = 0, hair = 0, outfit = 0 } = look
+  const { gender = 1, hair = 0, outfit = 0 } = look
   const [coat, cuff, glove, trousers, shoe] = uniforms[outfit]
   const female = gender === 1
   const beard = outfit === 0 && !female
   const hairColor = hairColors[hair]
   const skin = female ? '#ffc193' : '#ffb681'
   const { yaw = PI / 4, speed = 0, stride = 0, air = false, wave = 0, hero = false } = motion
+  const held = min(1, max(0, motion.lift ?? 0))
+  const seat = min(1, max(0, motion.seated ?? 0)) * (1 - held)
+  const free = 1 - seat - held
+  const t = motion.t ?? (seat || held ? performance.now() * 0.001 : 0)
+  const dangle = held * sin(3.71 * t + 0.51)
+  const sway = held * 0.093 * sin(3.71 * t)
   const direction = sin(yaw - PI / 4)
   const front = cos(yaw - PI / 4)
   const showFace = front > -0.18
   const moving = min(speed / 1.1, 1)
   const cycle = (2 * PI * stride) / 1.56
-  const swing = air ? 0.72 : sin(cycle) * moving
-  const bob = air ? 0 : cos(2 * cycle) * moving * 3
+  const swing = (air ? 0.72 : sin(cycle) * moving) * free
+  const bob = air ? 0 : cos(2 * cycle) * moving * 3 * free
   const scale = height / 200
   c.save()
   c.translate(x, y)
+  if (motion.lean) c.rotate(motion.lean)
   c.scale(scale, scale)
   c.lineJoin = 'round'
   c.lineCap = 'round'
@@ -96,15 +103,37 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
     g.addColorStop(1, '#50243a')
     return g
   }
+  function segment(x, y, endX, endY) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan2(x - endX, endY - y))
+    bar(trousers, -10, -10, 20, 20 + Math.hypot(endX - x, endY - y), 10)
+    c.restore()
+  }
   function legs(s) {
     const shift = direction * swing * s * 23
     const lift = air ? 10 + s * 5 : 13 * moving * max(0, s * cos(cycle)) ** 2
     c.save()
     c.translate(s * (14 - abs(direction) * 7) + shift * 0.35, bob)
-    c.rotate(-shift * 0.013)
-    bar(trousers, -10, -55, 20, 40 - lift, 8)
-    if (outfit === 1) bar(red, -10, -36, 20, 6)
-    c.translate(shift * 0.28, -lift - bob)
+    if (seat || held) {
+      const kick = seat * s * sin(t * 3.3)
+      // Project hip, knee and ankle from the same side-on pose as the mesh.
+      const kneeX = direction * (seat * 28 + held * 3 + s * dangle * 3.5)
+      const kneeY = -30 + seat * (-15 + front * 6)
+      const ankleX = direction * (seat * 33 + kick * 3 + s * dangle * 8) + shift * 0.28
+      // Feet pointing away recede behind the seat instead of covering it.
+      const ankleY = -16 - lift * free - seat * (14 - 6 * front + 29 * max(0, -front)) - kick * 2 + held * 3
+      segment(0, -45, kneeX, kneeY)
+      segment(kneeX, kneeY, ankleX, ankleY)
+      c.translate(ankleX, ankleY)
+      c.rotate(direction * (0.37 * held - 0.23 * seat - 0.12 * kick - 0.13 * s * dangle))
+      c.translate(0, 16)
+    } else {
+      c.rotate(-shift * 0.013)
+      bar(trousers, -10, -55, 20, 40 - lift, 8)
+      if (outfit === 1) bar(red, -10, -36, 20, 6)
+      c.translate(shift * 0.28, -lift - bob)
+    }
     bar(shoe, -12, -26, 24, 24, 7)
     bar(outfit === 0 ? '#613343' : cuff, -13, -26, 26, 5)
     oval(rounded(shoe, 4 * direction, -10, 15, '#2a1424'), 4 * direction, -10, 13.5, 10)
@@ -114,9 +143,15 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   }
   function arm(s) {
     c.save()
-    c.translate(25 * s, -85)
-    const hello = s === 1 ? min(1, wave) : 0
-    c.rotate(-s * (0.24 + (air ? 1.02 : 0) + hello * 2.1) + direction * swing * s * 0.6)
+    c.translate(25 * s * (1 - 0.78 * abs(direction) * seat), -85)
+    c.scale(1, 1 - 0.139 * seat * abs(front))
+    const hello = s === 1 ? min(1, wave) * (1 - held) : 0
+    const active = -s * (0.24 + (air ? 1.02 : 0)) * free + direction * swing * s * 0.6
+    const rest =
+      seat * (0.176 * s - 0.814 * direction) -
+      held * s * (0.348 + 0.094 * sin(3.71 * t + 0.82)) -
+      0.317 * direction * s * dangle
+    c.rotate((1 - hello) * (active + rest) - s * hello * 2.34)
     bar(fold(coat, -6, 57), -11, -7, 22, 36, 10)
     oval(rounded(glove, 0, 36, 14), 0, 36, 10, 12)
     for (let j = -1; j <= 1; j++) oval(glove, 4 * j, 43, 3.8, 3.7)
@@ -265,7 +300,7 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   function head() {
     c.save()
     c.translate(0, -131)
-    c.rotate(0.048 * swing + 0.05 * wave)
+    c.rotate(0.048 * swing + 0.05 * wave + 0.77 * sway)
     oval(hairColor, 0, -2, 46, 44)
     for (const s of sides) {
       if (female) {
@@ -325,15 +360,31 @@ export function drawAvatar(c, x, y, height, look = {}, motion = {}) {
   }
   function body() {
     if (outfit === 6) paint('#c0214c', path('M-26 -87L-40 -39Q0 -26 40 -39L26 -87Z'))
-    for (const s of sides) legs(s)
+    const far = direction > 0 ? 1 : -1
+    const lap = seat > 0.2 && showFace
+    if (seat) oval(trousers, 0, -44, 24, 9)
+    if (!lap) {
+      legs(far)
+      legs(-far)
+    }
     c.save()
     c.translate(0, bob)
-    const far = direction > 0 ? -1 : 1
-    arm(far)
+    const showBoth = lap && front > 0.57
+    if (!showBoth) arm(far)
     jacket()
+    if (lap) {
+      legs(far)
+      legs(-far)
+      if (showBoth) arm(far)
+    }
     head()
     arm(-far)
     c.restore()
+  }
+  if (held) {
+    c.translate(0, -131)
+    c.rotate(-sway)
+    c.translate(0, 131)
   }
   if (hero) {
     body()

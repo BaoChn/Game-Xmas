@@ -92,7 +92,7 @@ const embers = Array.from({ length: 30 }, (_, i) => {
   }
 })
 
-export function Unbox({ kind, onDone }) {
+export function Unbox({ kind, count = 1, onDone }) {
   const modal = useRef(null)
   const finish = useRef(onDone)
   finish.current = onDone
@@ -109,7 +109,7 @@ export function Unbox({ kind, onDone }) {
       window.clearTimeout(timer)
       dialog.close()
     }
-  }, [kind])
+  }, [kind, count])
 
   return (
     <dialog
@@ -141,7 +141,7 @@ export function Unbox({ kind, onDone }) {
           {kind === 'fish' ? <Biscuits /> : <Starlight />}
         </span>
         <span role="status" className="parcel-caption">
-          {kind === 'fish' ? '获得小鱼饼 × 2' : '礼盒已收入背包'}
+          {kind === 'fish' ? `获得小鱼饼 × ${count * 2}` : '礼盒已收入背包'}
         </span>
       </button>
     </dialog>

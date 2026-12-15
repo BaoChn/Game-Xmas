@@ -52,6 +52,7 @@ async function exercise(page, url) {
   await button('流畅').click()
   await button('声音').click()
   assert.equal(await page.getByRole('slider', { name: '背景音乐', exact: true }).inputValue(), '30')
+  assert.equal(await page.getByRole('slider', { name: '互动音效', exact: true }).inputValue(), '30')
   await page.getByRole('switch', { name: '全部静音' }).click()
   await button('关闭').click()
   await button('放大').click()
@@ -72,6 +73,7 @@ async function exercise(page, url) {
 
   await button('打开背包').click()
   await button('角色').click()
+  assert.equal(await button('女').getAttribute('aria-pressed'), 'true')
   assert.equal(await button('圣诞老人').getAttribute('aria-pressed'), 'true')
   for (const choice of ['女', '栗色短发', '小镇邮差']) await button(choice).click()
   const appearance = { gender: 1, hair: 1, outfit: 2 }
@@ -86,6 +88,7 @@ async function exercise(page, url) {
   await page.mouse.click(elf.x + elf.width / 2, elf.y + elf.height / 2)
   assert.equal(await button('去找阿松').isVisible(), false)
   await button('去找阿松').waitFor()
+  assert.equal((await saved('bag')).owned & 2, 2)
   const [x1, , z1] = await position()
   assert(Math.hypot(x1 - x0, z1 - z0) > 3)
   await press('Escape')
@@ -178,6 +181,9 @@ async function exercise(page, url) {
 
   await button('进入小屋').click()
   await page.locator('.world.room').waitFor()
+  await button('坐上沙发').evaluate((el) => el.click())
+  await button('起身').click()
+  await button('起身').waitFor({ state: 'hidden' })
   // A gift may already have arrived on the fireplace timer.
   if (await button('壁炉礼物').isVisible()) await button('壁炉礼物').click()
   await button('拾取礼物').click()

@@ -789,6 +789,8 @@ function jacket(torso, mat, id, female) {
   const skirt = id === 8 || (female && id !== 5)
   const w = skirt ? 0.333 : 0.302
   const waist = skirt ? 0.289 : 0.284
+  // The seat of the trousers meets the cushion even behind the hip joints.
+  m.oval(suits[id][3], 0, -0.01, -0.026, 0.242, 0.09, 0.183)
   // The waist narrows at the belt, then swells over the shoulders.
   m.shape(
     coat,
@@ -1038,7 +1040,7 @@ function limbs(torso, mat, id, s) {
 // the amount travelled by the character. During recovery, bring it forward
 // in a shallow arc. Speed only changes the lift and stance fraction.
 const cycle = 1.56
-function pose({ arm, leg, shin, foot, s }, phase, walk, run, air, fall, wave, hip, t) {
+function pose({ arm, leg, shin, foot, s }, phase, walk, run, air, fall, wave, hip, t, seat, held) {
   const p = ((phase + (s === 1 ? 0.5 : 0)) % 1) - 0.5
   const contact = 0.394 - 0.108 * run
   const swing = (p + (p < 0 ? 1 : 0) - contact * 0.5) / (1 - contact)
@@ -1057,28 +1059,49 @@ function pose({ arm, leg, shin, foot, s }, phase, walk, run, air, fall, wave, hi
   pitch = pitch * walk * (1 - air) + air * (s < 0 ? 0.76 : -0.25)
   lift = lift * walk * (1 - air) + air * (s < 0 ? 0.081 : 0.163) * (1 - 0.58 * fall)
   const ankle = 0.161 + lift + abs(pitch) * 0.059
-  foot.position.set(s * 0.135, ankle - 0.161 * cos(pitch) - hip, z - 0.161 * sin(pitch))
-  foot.rotation.x = pitch
   // Solve two links in the sagittal plane. The knee folds on recovery
   // and extends as the boot meets the snow, without sliding the planted toe.
   const reach = Math.hypot(hip - ankle, z)
   const aim = Math.atan2(z, hip - ankle)
   const bend = Math.acos(min(1, reach / 0.335)) * max(walk, air)
   const length = (0.5 * reach) / cos(bend)
-  leg.rotation.x = -(aim + bend)
-  shin.rotation.x = -(aim - bend)
-  shin.position.y = -length * cos(aim + bend)
-  shin.position.z = length * sin(aim + bend)
-  leg.scale.y = shin.scale.y = length / 0.168
-  const hello = s === 1 ? wave : 0
+  // Blend joint angles rather than moving detached boots. The thigh rests
+  // horizontally with its underside at y=.35, and the shin clears the edge
+  // of the seat at z=.14 even when the foot swings back.
+  const free = 1 - seat - held
+  const kick = seat ? sin(t * 3.3) * s : 0
+  const dangle = held ? sin(t * 3.71 + 0.51) * s : 0
+  const thigh = (aim + bend) * free + seat * (PI / 2 + 0.024) + held * (0.184 + 0.218 * dangle)
+  const calf = (aim - bend) * free + seat * (0.28 + 0.171 * kick) + held * (-0.193 + 0.262 * dangle)
+  const upper = length * free + 0.208 * seat + 0.164 * held
+  const lower = length * free + 0.162 * seat + 0.164 * held
+  pitch = pitch * free - seat * (0.238 + 0.138 * kick) + held * (0.394 - 0.148 * dangle)
+  leg.position.z = 0.074 * seat
+  leg.rotation.x = -thigh
+  shin.rotation.x = -calf
+  shin.position.y = -upper * cos(thigh)
+  shin.position.z = leg.position.z + upper * sin(thigh)
+  leg.scale.y = upper / 0.168
+  shin.scale.y = lower / 0.168
+  foot.position.set(
+    s * 0.135,
+    shin.position.y - lower * cos(calf) - 0.161 * cos(pitch),
+    shin.position.z + lower * sin(calf) - 0.161 * sin(pitch),
+  )
+  foot.rotation.x = pitch
+
+  const hello = s === 1 ? wave * (1 - held) : 0
   arm.rotation.order = 'ZXY'
-  arm.rotation.z = s * (0.184 + 0.109 * walk + air * 0.98 + hello * (2.08 + 0.26 * sin(13 * t)))
-  arm.rotation.x = (z * 2.28 - 0.082) * (1 - hello) - 0.195 * hello
+  const roll =
+    free * (0.184 + 0.109 * walk + air * 0.98) - seat * 0.241 + held * (0.348 + 0.094 * sin(3.71 * t + 0.82))
+  const reachArm = free * (z * 2.28 - 0.082) - seat * 0.808 + held * (-0.056 - 0.317 * dangle)
+  arm.rotation.z = s * (roll * (1 - hello) + hello * (2.264 + 0.26 * sin(13 * t)))
+  arm.rotation.x = reachArm * (1 - hello) - 0.195 * hello
 }
 
 export function makePerson(look = {}, hero = false, fine = hero) {
   const outfit = look.outfit ?? 0
-  const gender = look.gender ?? 0
+  const gender = look.gender ?? 1
   const hair = look.hair ?? 0
   const materials = [new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 })]
   materials[0].userData.fine = fine
@@ -1094,7 +1117,7 @@ export function makePerson(look = {}, hero = false, fine = hero) {
     amount = 0,
     jump = 0,
     greeting = 0
-  function update(t, { stride = 0, speed = 0, air = false, vy = 0, wave = 0 } = {}) {
+  function update(t, { stride = 0, speed = 0, air = false, vy = 0, wave = 0, seated = 0, lift = 0 } = {}) {
     const dt = min(0.12, max(0, t - last))
     last = t
     const smooth = 1 - Math.exp(-23 * dt)
@@ -1107,15 +1130,24 @@ export function makePerson(look = {}, hero = false, fine = hero) {
     const swing = sin(2 * PI * phase)
     const fall = min(1, max(0, -vy * 0.26))
     const idle = sin(t * 2.94 + offset) * (1 - amount) * (1 - jump)
-    const hip = 0.45 + 0.006 * idle + (0.022 + 0.017 * run) * (bob - 0.44) * amount * (1 - jump)
-    torso.position.y = hip
-    torso.rotation.y = 0.066 * swing * amount
+    const held = clamp01(lift)
+    const seat = clamp01(seated) * (1 - held)
+    const free = 1 - seat - held
+    const hip = 0.45 + free * (0.006 * idle + (0.022 + 0.017 * run) * (bob - 0.44) * amount * (1 - jump))
+    // Swing from the grip at head height, not from the feet.
+    const sway = held * 0.093 * sin(3.71 * t)
+    torso.position.set(0.839 * sin(sway), hip + 0.839 * (1 - cos(sway)), 0)
+    torso.rotation.z = sway
+    torso.rotation.y = 0.066 * swing * amount * free
+
     head.rotation.y = -torso.rotation.y * 0.69 + 0.038 * sin(1.7 * t + offset)
     head.rotation.x = -0.217 + 0.068 * amount + 0.026 * idle + 0.101 * jump * (fall - 0.5)
     head.rotation.z = 0.026 * amount * swing + 0.07 * greeting + 0.018 * idle
+    head.rotation.x += 0.059 * seat + 0.123 * held
+    head.rotation.z -= 0.77 * sway
     const blink = abs(((t + 0.51 * offset) % 4.09) - 2.9)
     eyes.scale.y = 1 - 0.968 * max(0, 1 - blink * 12)
-    for (const limb of arms) pose(limb, phase, amount, run, jump, fall, greeting, hip, t)
+    for (const limb of arms) pose(limb, phase, amount, run, jump, fall, greeting, hip, t, seat, held)
   }
   function dispose() {
     const geometries = new Set()

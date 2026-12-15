@@ -150,11 +150,8 @@ const chapters = [
     caption: '松枝上，还缺一枚你喜欢的挂饰。',
     tips: [
       ['装扮圣诞树', '点圣诞树，挑一件挂饰，再点树枝挂上。点已有挂饰就能取下。'],
-      ['收下礼物', '点壁炉掉落的礼盒收入背包，点树下礼盒拆出小鱼饼。点茶几的水晶球走近看看。'],
-      [
-        '陪伴小猫',
-        '点沙发或地毯上的小猫，也可按 C 靠近。选好猫咪，向左下拉鱼饼后松手，或用方向键瞄准、空格投喂。',
-      ],
+      ['收下礼物', '背包里的礼盒和圣诞袜可以批量换成鱼饼。点茶几上的水晶球，走近就能进入。'],
+      ['陪伴小猫', '点沙发或扶手椅坐下。点猫咪或按 C 靠近，向左下拉鱼饼后松手，也能用方向键瞄准、空格投喂。'],
     ],
   },
   {
@@ -174,7 +171,7 @@ const chapters = [
     tips: [
       ['姜饼商店 · 4', '到柜台用星币买新衣。在金色区域让姜饼出炉，别忘了领糖果罐里的每日礼物。'],
       ['雪松邮局 · 5', '帮邮差把金星邀请信送到姜饼商店柜台，也可以制作自己的明信片，盖上纪念邮戳。'],
-      ['星光大剧场 · 6', '轻触舞台观看《星雪之夜》，每天首次看完可获 6 星币。台侧可以演奏风琴、换装。'],
+      ['星光大剧场 · 6', '挑个座位坐下，点舞台观看《星雪之夜》。每天首次看完可获 6 星币。'],
     ],
   },
   {
@@ -183,8 +180,11 @@ const chapters = [
     caption: '收集八件纪念品，点亮你的圣诞夜。',
     tips: [
       ['走近细节', '滚轮、双指或下方滑杆缩放。2.5D 放大后拖动平移，3D 拖动转动镜头，Q / R 左右环视。'],
-      ['自由漫步', '点居民或物件，走近后互动。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
-      ['随时查看', '按 B 打开背包，选「角色」换装。数字键 1 至 6 切换场景，M 静音，Esc 返回。'],
+      ['自由漫步', '长按主角或居民，拎到空地上松手。WASD 移动，空格跳跃，E 互动。手机点底部控制栏开启摇杆。'],
+      [
+        '随时查看',
+        '按 B 打开背包，选「角色」试穿新衣。找米娅、安娜和诺尔聊天可解锁服饰。数字键 1 至 6 切换场景。',
+      ],
     ],
   },
 ]
@@ -234,6 +234,7 @@ function Guide({ page, turn, game }) {
 
 function Bag({ bag, collected, close, useItem, flying, game, closet }) {
   const [tab, switchTab] = useState(closet ? 'wardrobe' : 'bag')
+  const [quantities, setQuantities] = useState({ gift: 1, stocking: 1 })
   return (
     <>
       <h2>圣诞背包</h2>
@@ -267,45 +268,82 @@ function Bag({ bag, collected, close, useItem, flying, game, closet }) {
             <ChevronRight size={16} />
           </button>
           <div className="stock-list">
-            {Object.entries(supplies).map(([id, name]) => (
-              <div key={id} className="stock-row">
-                {id === 'fish' ? (
-                  <Fish />
-                ) : id === 'gift' ? (
-                  <button
-                    className="parcel-icon"
-                    disabled={!bag.gift}
-                    aria-label="打开圣诞礼盒"
-                    onClick={() => useItem('gift')}
-                  >
-                    <Icon i={0} />
+            {Object.entries(supplies).map(([id, name]) => {
+              const gift = id === 'gift'
+              const fish = id === 'fish'
+              const max = fish ? 0 : Math.floor(bag[id] / (gift ? 1 : 3))
+              const count = max ? Math.min(quantities[id], max) : 1
+              const select = (value) => setQuantities((prev) => ({ ...prev, [id]: value }))
+              const consume = (amount) => {
+                useItem(id, amount)
+                if (!fish) select(1)
+              }
+              return (
+                <div key={id} className={'stock-row' + (max > 1 ? ' batch' : '')}>
+                  {fish ? (
+                    <Fish />
+                  ) : gift ? (
+                    <button
+                      className="parcel-icon"
+                      disabled={!bag.gift}
+                      aria-label="打开圣诞礼盒"
+                      title="拆开一个礼盒"
+                      onClick={() => consume(1)}
+                    >
+                      <Icon i={0} />
+                    </button>
+                  ) : (
+                    <Icon i={6} />
+                  )}
+                  <div className="stock-description">
+                    <strong>
+                      {name} × {bag[id]}
+                    </strong>
+                    <small aria-live="polite">
+                      {fish
+                        ? flying
+                          ? '结束本局后可喂猫'
+                          : '喂小猫，摸摸它也能获得'
+                        : gift
+                          ? `${count} 盒得 ${count * 2} 块小鱼饼`
+                          : `${count * 3} 只换 ${count * 5} 块小鱼饼`}
+                    </small>
+                  </div>
+                  {max > 1 && (
+                    <div className="stock-quantity" role="group" aria-label={name + '数量'}>
+                      <button
+                        aria-label={'减少' + name + '数量'}
+                        disabled={count === 1}
+                        onClick={() => select(count - 1)}
+                      >
+                        −
+                      </button>
+                      <span>
+                        {count}
+                        {gift ? '盒' : '组'}
+                      </span>
+                      <button
+                        aria-label={'增加' + name + '数量'}
+                        disabled={count === max}
+                        onClick={() => select(count + 1)}
+                      >
+                        ＋
+                      </button>
+                      <button
+                        aria-label={'选择全部' + name}
+                        disabled={count === max}
+                        onClick={() => select(max)}
+                      >
+                        全部
+                      </button>
+                    </div>
+                  )}
+                  <button className="primary" disabled={fish ? flying : !max} onClick={() => consume(count)}>
+                    {{ gift: '拆开', stocking: '兑换', fish: '去喂猫' }[id]}
                   </button>
-                ) : (
-                  <Icon i={6} />
-                )}
-                <div>
-                  <strong>
-                    {name} × {bag[id]}
-                  </strong>
-                  <small>
-                    {
-                      {
-                        gift: '每盒有 2 块小鱼饼',
-                        stocking: '3 只换 5 块小鱼饼',
-                        fish: flying ? '结束本局后可喂猫' : '喂小猫，摸摸它也能获得',
-                      }[id]
-                    }
-                  </small>
                 </div>
-                <button
-                  className="primary"
-                  disabled={id === 'stocking' ? bag[id] < 3 : id === 'gift' ? !bag[id] : flying}
-                  onClick={() => useItem(id)}
-                >
-                  {{ gift: '拆开', stocking: '兑换', fish: '去喂猫' }[id]}
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
           <small className="best">
             <Trophy size={17} />

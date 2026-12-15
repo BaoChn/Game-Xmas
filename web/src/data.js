@@ -32,7 +32,7 @@ export const goals = [
 ]
 export const defaults = {
   music: 0.3,
-  effects: 0.7,
+  effects: 0.3,
   ambient: 0.52,
   muted: false,
   quality: 1,

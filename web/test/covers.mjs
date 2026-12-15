@@ -65,7 +65,7 @@ try {
       const sky = new T.CanvasTexture(nightSky(false, aspect))
       sky.colorSpace = T.SRGBColorSpace
       map.scene.background = sky
-      const hero = ['hero', '', [4.26, 4.26], [], 0, 0, 0]
+      const hero = ['hero', '', [4.26, 4.26], [], 1, 0, 0]
       const t = 1.06
       for (const [id, , [x, z], , gender, hair, outfit] of [...residents, hero]) {
         const actor = makePerson({ gender, hair, outfit }, id === 'hero')

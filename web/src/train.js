@@ -71,7 +71,7 @@ export class TrainRun {
       if (!['start', 'pause', 'restart'].includes(key) && !vectors[key]) return
       if (key === 'pause' && this.phase === 'ready') return
       this.phase = 'running'
-      this.game.audio.play('bell')
+      this.game.audio.play('whistle')
       this.game.sync()
     }
     if (this.phase !== 'running' || !vectors[key] || this.queue.length >= 2) return
@@ -114,7 +114,7 @@ export class TrainRun {
     if (this.collision) {
       this.phase = 'lost'
       this.crash = 1
-      this.game.audio.play('ice')
+      this.game.audio.play('bump')
       this.game.sync()
       return
     }
@@ -134,7 +134,7 @@ export class TrainRun {
       this.game.audio.play('success')
     } else {
       this.passenger = this.placePassenger()
-      this.game.audio.play('pickup')
+      this.game.audio.play('board')
     }
     this.game.sync()
   }

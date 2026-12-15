@@ -1,3 +1,4 @@
+import { exchange } from './market'
 import { TrainHUD } from './TrainHUD'
 import { WalkMarks, WalkHUD, Conversation } from './iso/WalkHUD'
 import { art, previews, applyArt } from './art'
@@ -188,8 +189,17 @@ function App({ style, request, View }) {
     setToast({ message, reward })
     timer.current = setTimeout(() => setToast(null), 2600)
   }
-  function dispatch({ reward, message, popup, unbox, travel: to, photo: frame, ...data }) {
-    if (unbox) setUnbox(unbox)
+  function dispatch({ findResident, reward, message, popup, unbox, travel: to, photo: frame, ...data }) {
+    if (findResident) {
+      open(null)
+      if (scene !== 'snow') travel('snow')
+      g.current.tour.travel(findResident)
+      return
+    }
+    if (unbox) {
+      setUnbox({ kind: unbox, count: 1 })
+      sound('unbox')
+    }
     if (Object.keys(data).length) setState((s) => ({ ...s, ...data }))
     if ('mini' in data && data.mini !== mini) setToast(null)
     if (to) travel(to, frame)
@@ -237,17 +247,18 @@ function App({ style, request, View }) {
     dispatch({ reward: 6 })
     if (!saved) notice('浏览器存储空间不足，照片仅本次有效')
   }
-  function useItem(id) {
+  function useItem(id, count = 1) {
     if (id === 'fish') {
       open(null)
       setSelected(-1)
       if (mini !== 'cat') g.current.enter('cat')
       return
     }
-    const change = id === 'gift' ? { gift: -1, fish: 2 } : { stocking: -3, fish: 5 }
-    if (g.current.changeBag(change)) {
-      if (id === 'gift') setUnbox('fish')
-      sound('gift')
+    if (exchange(g.current, id, count)) {
+      if (id === 'gift') {
+        setUnbox({ kind: 'fish', count })
+        sound('unbox')
+      } else sound('gift')
     }
   }
   function turn(by) {
@@ -261,6 +272,7 @@ function App({ style, request, View }) {
     if (popup) open(null)
     else if (menu) setMenu(false)
     else if (state.watching) g.current.tour.stopShow()
+    else if (state.seated) g.current.tour.rise()
     else if (chat) g.current.closeChat()
     else if (prompt || state.destination) g.current.tour.close()
     else if (mode) g.current.leaveMode()
@@ -561,6 +573,11 @@ function App({ style, request, View }) {
             </button>
           )
         ))}
+      {state.seated && !state.watching && exploring && (
+        <button className="rise wood" onClick={() => g.current.tour.rise()}>
+          起身
+        </button>
+      )}
       {state.watching ? (
         <button className="curtain-call wood" onClick={() => g.current.tour.stopShow()} aria-label="结束观看">
           星雪之夜　·　结束观看 <X size={16} />
@@ -652,7 +669,7 @@ function App({ style, request, View }) {
           />
         )
       )}
-      {unbox && <Unbox kind={unbox} onDone={() => setUnbox(null)} />}
+      {unbox && <Unbox {...unbox} onDone={() => setUnbox(null)} />}
       {!ready && (
         <div className="loader">
           <Sparkles />

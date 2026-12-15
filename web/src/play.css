@@ -176,6 +176,56 @@
   text-align: left;
   padding: 13px 2px;
 }
+.stock-row.batch {
+  row-gap: 6px;
+}
+.stock-row.batch > :first-child {
+  grid-row: span 2;
+}
+.batch .stock-description {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.stock-row.batch small {
+  margin-top: 0;
+}
+.stock-quantity {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid #a168315e;
+  border-radius: 18px;
+  background: #fff8dc85;
+  color: #762315;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stock-quantity span {
+  flex: 1;
+  min-width: 37px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.stock-quantity button {
+  min-width: 34px;
+  height: 34px;
+  font: 700 19px sans-serif;
+  border-radius: 18px;
+}
+.stock-quantity button:last-child {
+  min-width: 49px;
+  font: inherit;
+  border-left: 1px solid #a168315e;
+  border-radius: 0 18px 18px 0;
+}
+.stock-quantity button:hover:not(:disabled) {
+  background: #efba6761;
+}
 .stock-row + .stock-row {
   border-top: 1px solid #a168313d;
 }
@@ -274,6 +324,23 @@ main:has(.status-panel) .inventory {
     gap: 6px;
     padding: 12px 0;
   }
+  .stock-row .parcel-icon .item {
+    font-size: 36px;
+  }
+  .stock-quantity {
+    font-size: 13px;
+    max-width: 100%;
+  }
+  .stock-quantity button {
+    min-width: 29px;
+    height: 32px;
+  }
+  .stock-quantity button:last-child {
+    min-width: 41px;
+  }
+  .stock-quantity span {
+    min-width: 32px;
+  }
   .stock-row strong {
     font-size: 16px;
   }
@@ -310,6 +377,48 @@ main:has(.status-panel) .inventory {
   }
   .run-summary .primary {
     padding: 8px 15px;
+  }
+}
+@media (max-width: 355px) {
+  .panel.bag:has(.stock-list) {
+    padding: 23px;
+    gap: 8px;
+  }
+  .stock-row {
+    padding: 8px 0;
+  }
+  .stock-row.batch > :first-child {
+    grid-row: auto;
+  }
+  .stock-quantity {
+    grid-column: 1 / 3;
+  }
+}
+@media (max-height: 520px) and (min-width: 640px) {
+  .panel.bag:has(.stock-list) {
+    display: grid;
+    grid-template-columns: 43fr 57fr;
+    width: min(740px, calc(100vw - 40px));
+    gap: 8px 18px;
+  }
+  .stock-list {
+    grid-area: 1 / 2 / 6 / 3;
+  }
+  .stock-row {
+    padding: 7px 0;
+    gap: 4px 7px;
+    grid-template-columns: 44px 1fr auto;
+  }
+  .stock-row strong {
+    font-size: 16px;
+  }
+  .stock-row .item,
+  .stock-row > svg {
+    font-size: 40px;
+  }
+  .panel.bag:has(.stock-list) .tabs button {
+    font-size: 13px;
+    gap: 3px;
   }
 }
 @media (max-height: 520px) and (min-width: 550px) {

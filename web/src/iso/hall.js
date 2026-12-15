@@ -833,8 +833,17 @@ function lighting(scene, halo) {
 
 // Plush seats face the stage, flanking a clear aisle that continues from
 // the player's arrival position all the way to the viewing position.
-function auditorium(scene, blocks) {
+function auditorium(scene, blocks, spots) {
   const b = batch(scene, 0, 0, 0, PI / 4)
+  // Keep the seats in the same draw call. Raycasting uses the shared shape
+  // of a cushion and backrest, with invisible material and a visible object.
+  const pickShape = mergeGeometries([
+    new T.BoxGeometry(1.18, 0.81, 1.18).translate(0, 0.405, 0),
+    new T.BoxGeometry(1.08, 0.885, 0.464).translate(0, 1.25, 0.398),
+  ])
+  const pickMaterial = new T.MeshBasicMaterial({ visible: false })
+  const world = (u, v) => [(u + v) * Math.SQRT1_2, (v - u) * Math.SQRT1_2]
+  const pitch = 2.214
   b.box(port, 0, 0.013, 4.83, 2.18, 0.024, 12.292)
   for (const s of [-1, 1]) {
     for (const u of [0.901, 1.019]) b.box(gold, s * u, 0.026, 4.83, 0.045, 0.017, 12.279)
@@ -843,7 +852,7 @@ function auditorium(scene, blocks) {
     b.add(new T.ShapeGeometry(star(0.315, 8, 0.384)), gold, 0, 0.029, z, false, -PI / 2)
   for (const s of [-1, 1]) {
     for (let row = 0; row < 3; row++) {
-      const depth = 1.658 + 2.214 * row
+      const depth = 1.658 + pitch * row
       const n = row === 2 ? 2 : 3
       const middle = s * (1.918 + 0.602 * (n - 1))
       b.box(night, middle, 0.106, depth, n * 1.212, 0.204, 1.341, 0.066)
@@ -861,9 +870,27 @@ function auditorium(scene, blocks) {
           b.box(mahogany, x + a * 0.531, 0.561, depth - 0.065, 0.123, 0.455, 0.94)
           b.box(gold, x + a * 0.531, 0.779, depth - 0.065, 0.149, 0.092, 0.934, 0.041)
         }
-        const wx = (x + depth) * Math.SQRT1_2,
-          wz = (depth - x) * Math.SQRT1_2
-        blocks.push([wx - 0.731, wz - 0.731, wx + 0.731, wz + 0.731])
+        const id = `seat${s < 0 ? 'L' : 'R'}${row + 1}${i + 1}`
+        const hit = new T.Mesh(pickShape, pickMaterial)
+        hit.position.set(x, 0, depth)
+        hit.userData.action = id
+        b.root.add(hit)
+        // Approach through the gap in front of this row. Offset the two
+        // middle seats nearest the stage stairs slightly towards the aisle.
+        const approach = row === 0 && i === 1 ? x - 0.34 * s : x
+        const [sx, sz] = world(x, depth - 0.148)
+        spots.push({
+          id,
+          name: `坐上${s < 0 ? '左' : '右'}侧${'前中后'[row]}排${i + 1}号座椅`,
+          at: world(x, depth + 0.419),
+          stand: world(approach, depth - pitch / 2),
+          height: 1.22,
+          seat: { x: sx, y: 0.6475, z: sz, yaw: (-3 * PI) / 4 },
+        })
+        // The walker expands each diagonal seat's box by 0.33 on both axes.
+        // Leave room for a continuous path between rows after expansion.
+        const [wx, wz] = world(x, depth)
+        blocks.push([wx - 0.428, wz - 0.428, wx + 0.428, wz + 0.428])
       }
     }
   }
@@ -943,7 +970,7 @@ export function makeHall(scene) {
     blocks.push([x, -9, x + 0.533, limit])
   }
   blocks.push([-3.707, 1.111, -2.014, 2.958], [1.111, -3.707, 2.958, -2.014])
-  auditorium(scene, blocks)
+  auditorium(scene, blocks, spots)
   return {
     spots,
     blocks,

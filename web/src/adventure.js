@@ -1,3 +1,4 @@
+import { lift, carry, drop } from './iso/handling'
 import { TrainRun } from './train'
 import { Tour } from './iso/tour'
 import { FlightRun, CatVisit, initialBag } from './play'
@@ -93,12 +94,15 @@ export class Adventure {
       destination: this.tour.pending?.name,
       exploring: this.exploring,
       watching: this.tour.dancing,
+      seated: !!this.tour.seated,
       snowy: this.snowy,
       lamps: this.lamps,
       count: this.decorations.length,
     })
   }
   resetInputs() {
+    clearTimeout(this.hold)
+    drop(this.tour, false)
     this.hover = null
     this.pinch = null
     this.keys.clear()
@@ -109,7 +113,7 @@ export class Adventure {
     this.tour.stick = [0, 0]
   }
   setZoom(value, point) {
-    if (this.mini || this.edit) return
+    if (this.mini || this.edit || this.tour.held) return
     const z = clamp(value, 0, 100)
     if (this.exploring) this.tour.view.zoom(z, point)
     else if (point) {
@@ -272,7 +276,6 @@ export class Adventure {
         break
       case 'parcel':
         this.changeBag({ fish: 2 })
-        play('gift')
         this.ui({ unbox: 'fish' })
         break
       case 'gift':
@@ -407,7 +410,6 @@ export class Adventure {
     this.gift = null
     this.giftTimer = rand(10, 20)
     this.changeBag({ gift: 1 })
-    this.audio.play('gift')
     this.ui({ reward: 5, unbox: 'gift' })
     this.sync()
   }
@@ -444,6 +446,8 @@ export class Adventure {
   pointerDown(e) {
     if (this.paused || e.button !== 0) return
     if (this.mini && this.pointers.size) return
+    clearTimeout(this.hold)
+    if (this.pointers.size) drop(this.tour, false)
     this.root.setPointerCapture(e.pointerId)
     this.pointers.set(e.pointerId, e)
     if (this.mini) return this.mini.down(...this.screenPoint(e))
@@ -459,6 +463,18 @@ export class Adventure {
       pan: this.tour.view.start(),
       action: mark || this.hit(x, y),
       moved: false,
+    }
+    const drag = this.drag
+    if (
+      this.exploring &&
+      this.pointers.size === 1 &&
+      (drag.action === 'hero' || this.tour.map.people.some((p) => p.spot.id === drag.action))
+    ) {
+      this.hold = setTimeout(() => {
+        if (this.drag !== drag || drag.moved || this.paused || !this.exploring) return
+        lift(this.tour, drag.action, x, y)
+        drag.moved = !!this.tour.held
+      }, 430)
     }
     this.cursor = null
     if (this.pointers.size === 2) {
@@ -496,11 +512,13 @@ export class Adventure {
       return
     }
     if (this.pinch) return
+    if (this.tour.held) return carry(this.tour, x, y)
     const d = this.drag,
       dx = (e.clientX - d.x) / this.scale,
       dy = (e.clientY - d.y) / this.scale
     if (Math.hypot(dx, dy) * this.scale > 6) d.moved = true
     if (!d.moved) return
+    clearTimeout(this.hold)
     if (this.exploring) this.tour.view.pan(d.pan, dx, dy)
     else if (d.action === 'spin') this.angle = d.angle + dx * 0.0105
     else if (d.action === 'wind') {
@@ -513,6 +531,14 @@ export class Adventure {
   }
   pointerEnd(e) {
     if (!this.pointers.delete(e.pointerId)) return
+    clearTimeout(this.hold)
+    if (this.tour.held) {
+      const commit = e.type === 'pointerup' && !this.paused
+      if (commit) carry(this.tour, ...this.point(e))
+      drop(this.tour, commit)
+      this.drag = null
+      return
+    }
     if (this.mini) {
       if (!this.paused && e.type === 'pointerup') this.mini.up(...this.screenPoint(e))
       else this.mini.cancel()
@@ -627,6 +653,7 @@ export class Adventure {
     }
   }
   destroy() {
+    clearTimeout(this.hold)
     cancelAnimationFrame(this.frame)
     this.tour.dispose()
     this.objects.dispose()

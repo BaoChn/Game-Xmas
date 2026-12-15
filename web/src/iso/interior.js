@@ -548,7 +548,21 @@ function evergreen(scene, glow) {
   }
 }
 
-function library(scene, glow) {
+// Keep the approach and the sitting pose on the same axis as each cushion.
+function seatSpot(root, name, offset, height, depth, approach) {
+  const { x, y, z } = root.localToWorld(new T.Vector3(offset, height, depth))
+  const front = root.localToWorld(new T.Vector3(offset, 0, approach))
+  return {
+    id: root.userData.action,
+    name,
+    at: [x, z],
+    height: y,
+    stand: [front.x, front.z],
+    seat: { x, y, z, yaw: root.rotation.y },
+  }
+}
+
+function library(scene, glow, spots) {
   const b = craft(scene, 5.7, 0, -8)
   const { box, ball, cone } = b
   box(mahogany, 0, 2.32, -0.111, 4.642, 4.64, 0.971, 0.1)
@@ -596,7 +610,8 @@ function library(scene, glow) {
       }
     }
   b.done()
-  const arm = craft(scene, 6.639, 0, -4.611, -0.688)
+  const arm = craft(scene, 6.639, 0, -4.611, -0.688, 'seatArmchair')
+  spots.push(seatSpot(arm.root, '坐上扶手椅', 0, 1.3615, 0.816, 2.56))
   arm.box(dark, 0, 0.8, 0, 2.531, 0.716, 2.33, 0.215)
   arm.box(pine, 0, 1.47, -0.906, 2.457, 2.29, 0.736, 0.34, -0.127)
   arm.box(0x569579, 0, 1.125, 0.212, 1.879, 0.473, 1.695, 0.177)
@@ -626,8 +641,10 @@ function library(scene, glow) {
   lamp.root.add(bulb)
 }
 
-function sofa(scene) {
-  const s = craft(scene, 0.543, 0, -5.61, 0, 'cat')
+function sofa(scene, spots) {
+  const s = craft(scene, 0.543, 0, -5.61, 0, 'seatSofa')
+  // The middle cushion stays free for the cat, and the left holds the throw.
+  spots.push(seatSpot(s.root, '坐上沙发', 1.45, 1.3675, 1.008, 2.24))
   const { box, ball, rod } = s
   for (const side of [-1, 1])
     for (const leg of [-1, 1]) {
@@ -686,7 +703,9 @@ function sofa(scene) {
     rod(ivory, [-1.694 + i * 0.109, 0.494, 1.437], [-1.678 + i * 0.109, 0.316, 1.466], 0.027)
   s.done()
   const cats = new Map()
-  const yarn = craft(s.root, 0.3, 0, 2.911)
+  // Keep the moving cat and yarn together, separate from the cached sofa.
+  const pets = group(scene, s.root.position.x, 0, s.root.position.z, 0, 'cat')
+  const yarn = craft(pets, 0.3, 0, 2.911)
   yarn.ball(cherry, 0, 0.27, 0, 0.24)
   for (const a of [0, 0.671, 1.67]) yarn.ring(0xed7c5b, 0, 0.27, 0, 0.239, 0.017, a, 0.29)
   yarn.done()
@@ -695,7 +714,7 @@ function sofa(scene) {
     if (!cats.has(breed)) {
       const cat = makeCat(breed)
       cats.set(breed, cat)
-      s.root.add(cat.object)
+      pets.add(cat.object)
     }
     const cat = cats.get(breed)
     for (const value of cats.values()) value.object.visible = value === cat
@@ -855,9 +874,10 @@ export function makeInterior(scene) {
   fill2.position.set(-7.36, 3.336, 4.277)
   scene.add(fill2)
   room(scene, glow)
-  library(scene, glow)
+  const seats = []
+  library(scene, glow, seats)
   const animate = [hearth(scene, glow), evergreen(scene, glow), teaTable(scene, glow)]
-  const animateCat = sofa(scene)
+  const animateCat = sofa(scene, seats)
   const material = new T.MeshBasicMaterial({
     color: 0x32101e,
     map: halo,
@@ -886,6 +906,7 @@ export function makeInterior(scene) {
     { id: 'glass', height: 2.13, at: [1.02, 0.63], stand: [1.15, 2.91], name: '查看水晶球' },
     { id: 'frame', height: 1.89, at: [-0.34, 0.65], stand: [-1.982, 1.18], name: '更换照片' },
     { id: 'flame', height: 2.27, at: [2.52, 0.545], stand: [4.058, 0.747], name: '开关蜡烛' },
+    ...seats,
   ]
   const blocks = [
     [-9, -9, -8.316, 9],

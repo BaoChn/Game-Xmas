@@ -54,18 +54,27 @@ const score = [
 ]
 
 const motifs = {
-  tap: [81],
-  open: [69, 76, 81],
-  bell: [81, 88],
-  gift: [76, 81, 85, 88],
+  bell: [76, 83],
+  gift: [74, 78, 81, 86],
   flight: [69, 74, 78, 81, 86, 90],
   success: [74, 78, 81, 86, 90, 93],
-  star: [86, 93, 97],
-  candle: [86, 90],
+  star: [78, 81, 88],
+  candle: [81, 86],
 }
 const pitch = (n) => 440 * 2 ** ((n - 69) / 12)
 const eighth = 60 / (66 * 3)
-const cooldown = { pet: 0.82, meow: 0.72, pickup: 0.09, ice: 0.42, jump: 0.24, distant: 1.4 }
+const cooldown = {
+  pet: 0.82,
+  meow: 0.72,
+  pickup: 0.09,
+  ice: 0.42,
+  jump: 0.24,
+  firework: 0.18,
+  distant: 1.4,
+  wind: 0.3,
+  unbox: 0.46,
+  whistle: 0.48,
+}
 
 export class ChristmasAudio {
   constructor() {
@@ -231,6 +240,57 @@ export class ChristmasAudio {
       const vowel = Math.sin(phase) + open * (0.65 * Math.sin(2 * phase) + 0.31 * Math.sin(3 * phase))
       return 0.072 * envelope * (vowel + 0.21 * breath)
     })
+    this.voice(name, t)
+  }
+
+  // One cached buffer per distance. Even a busy sky needs only one source
+  // per burst, including the launch, low boom and individual fading sparks.
+  firework(far) {
+    const launch = far ? 0.31 : 0.15
+    const level = far ? 0.29 : 1
+    // The highest noise band is around 2 kHz. A 24 kHz buffer keeps
+    // first-use synthesis short even on high sample rate devices.
+    const sr = 24000
+    const buffer = this.ctx.createBuffer(1, (launch + 1.9) * sr, sr)
+    const data = buffer.getChannelData(0)
+    const step = (2 * Math.PI) / sr
+    const treble = 1 - Math.exp(-step * (far ? 750 : 2050))
+    const bass = 1 - Math.exp(-step * (far ? 135 : 280))
+    const decay = Math.exp(-1 / (sr * 0.012))
+    const pitchFall = Math.exp(-11 / sr)
+    const rumbleFall = Math.exp(-(far ? 3.7 : 5.5) / sr)
+    const tailFall = Math.exp(-1.6 / sr)
+    let air = 0,
+      low = 0,
+      phase = 0,
+      spark = 0
+    let bend = 77,
+      roll = 1,
+      tail = 1
+    for (let i = 0; i < data.length; i++) {
+      air += treble * (this.random() - air)
+      low += bass * (air - low)
+      const age = i / sr - launch
+      if (age < 0) {
+        const u = i / (sr * launch)
+        phase += step * (315 + 510 * u * u)
+        data[i] = level * Math.sin(Math.PI * u) * (0.034 * Math.sin(phase) + 0.19 * air)
+        continue
+      }
+      phase += step * (54 + bend)
+      bend *= pitchFall
+      roll *= rumbleFall
+      tail *= tailFall
+      if (age > 0.065 && Math.random() < 22 / sr) spark = 0.18 + Math.random() * 0.2
+      spark *= decay
+      const fade = Math.min(1, age / 0.013, (1.9 - age) / 0.18)
+      const boom = roll * (0.19 * Math.sin(phase) + 1.1 * low)
+      data[i] = level * fade * (boom + (air - low) * spark * tail)
+    }
+    return buffer
+  }
+
+  voice(name, t) {
     const voice = this.ctx.createBufferSource()
     voice.buffer = this.voices[name]
     voice.playbackRate.value = 1 + this.random() * 0.035
@@ -301,45 +361,79 @@ export class ChristmasAudio {
       src.connect(filter).connect(this.envelope(fx, t + offset, attack, length, vol))
       src.start(t + offset, Math.random(), length)
     }
-    motifs[name]?.forEach((n, i) => {
-      this.chime(fx, t + 0.093 * i, n, name === 'tap' ? 0.065 : 0.108, name === 'tap' ? 0.36 : 1.55)
-    })
+    // A pair of lighter coin sounds distinguishes a trade from a gift.
+    if (name === 'gift' && this.settings.scene === 'bakery') {
+      noise(0, 920, 0.11, 0.13, 0.009)
+      this.chime(fx, t, 81, 0.087, 0.52)
+      this.chime(fx, t + 0.079, 86, 0.091, 0.84)
+      return
+    }
+    motifs[name]?.forEach((n, i) => this.chime(fx, t + 0.093 * i, n, 0.094, 1.55))
     switch (name) {
       case 'pet':
       case 'meow':
         this.cat(name, t)
         break
+      case 'tap':
+        this.tone(fx, t, 585, 0.084, 0.23, this.felt, 0.008, 490)
+        break
+      case 'open':
+        this.tone(fx, t, pitch(69), 0.088, 0.54, this.felt, 0.014)
+        this.chime(fx, t + 0.082, 76, 0.063, 0.79)
+        break
+      case 'whistle':
+        // Two steam puffs, each with a slight rise as the pipes fill.
+        for (const offset of [0, 0.21]) {
+          const len = offset ? 0.88 : 0.46
+          noise(offset, 1050, 0.16, len, 0.058)
+          this.tone(fx, t + offset, 380, 0.116, len, this.felt, 0.061, 415)
+          this.tone(fx, t + offset, 571, 0.069, len, undefined, 0.054, 621)
+        }
+        break
+      case 'bump':
+        noise(0, 330, 0.44, 0.4, 0.016)
+        this.tone(fx, t, 178, 0.18, 0.41, this.felt, 0.011, 72)
+        this.tone(fx, t + 0.12, 132, 0.13, 0.53, this.felt, 0.018, 84)
+        break
+      case 'board':
+        this.tone(fx, t, 214, 0.11, 0.17, this.felt, 0.009, 147)
+        this.chime(fx, t + 0.03, 74, 0.092, 0.61)
+        this.chime(fx, t + 0.131, 81, 0.078, 0.8)
+        break
+      case 'unbox':
+        // The lid lifts at 20% of the 2.1 s animation. Let the paper
+        // rustle first, then bloom into an arpeggio with the light.
+        noise(0, 910, 0.23, 0.4, 0.062)
+        noise(0.2, 1510, 0.15, 0.29, 0.049)
+        this.tone(fx, t + 0.39, 165, 0.15, 0.36, this.felt, 0.022, 428)
+        ;[69, 74, 78, 81, 86].forEach((n, i) => this.chime(fx, t + 0.46 + i * 0.095, n, 0.11, 1.57))
+        break
       case 'pickup':
-        this.chime(fx, t, 90, 0.065, 0.48)
-        this.chime(fx, t + 0.046, 93, 0.052, 0.38)
+        this.chime(fx, t, 81, 0.069, 0.48)
+        this.chime(fx, t + 0.046, 86, 0.052, 0.38)
         break
       case 'ice':
-        noise(0, 3200, 0.105, 0.18, 0.003)
-        this.tone(fx, t, 1710, 0.051, 0.41, this.bell, 0.004, 1370)
-        this.tone(fx, t + 0.061, 1114, 0.067, 0.52, this.bell, 0.005, 912)
+        noise(0, 1960, 0.11, 0.18, 0.009)
+        this.tone(fx, t, 1340, 0.048, 0.41, this.bell, 0.009, 976)
+        this.tone(fx, t + 0.061, 912, 0.061, 0.52, this.bell, 0.011, 696)
         break
       case 'jump':
         noise(0, 540, 0.21, 0.38, 0.046)
         noise(0.046, 1260, 0.097, 0.33, 0.063)
         break
+      case 'firework':
       case 'distant':
-        this.tone(fx, t, 96, 0.028, 1.08, undefined, 0.032, 41)
-        noise(0, 305, 0.115, 1.31, 0.04)
-        noise(0.19, 170, 0.068, 0.94, 0.059)
+        this.voices[name] ??= this.firework(name === 'distant')
+        this.voice(name, t)
         break
       case 'page':
         noise(0, 1900, 0.23, 0.23, 0.07)
         noise(0.084, 920, 0.18, 0.17, 0.036)
         break
-      case 'firework':
-        this.tone(fx, t, 129, 0.38, 0.92, undefined, 0.01, 32)
-        noise(0, 420, 0.76, 1.42, 0.014)
-        for (let i = 0; i < 14; i++) noise(0.12 + Math.random() * 0.6, 3800, 0.12, 0.17, 0.002)
-        break
       case 'wind':
         for (let i = 0; i < 6; i++) {
-          noise(i * 0.069, 3300, 0.22, 0.06, 0.002)
-          this.tone(fx, t + i * 0.069, 930 + 59 * i, 0.06, 0.082, this.bell)
+          noise(i * 0.069, 2030, 0.135, 0.08, 0.004)
+          this.tone(fx, t + i * 0.069, 760 + 46 * i, 0.054, 0.082, this.bell)
         }
         break
       case 'candle':

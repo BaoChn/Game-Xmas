@@ -177,8 +177,11 @@ async function exercise(page, url) {
     assert.equal((await saved('avatar')).outfit, 4)
     await close('圣诞背包')
     const coins = (await saved('bag')).coins
+    await visit('坐上右侧后排1号座椅')
+    await button('起身').waitFor()
     await visit('观看演出')
     await click('结束观看')
+    await button('起身').waitFor()
     assert.equal((await saved('bag')).coins, coins)
     if (!(await saved('curtain'))) {
       await visit('观看演出')
